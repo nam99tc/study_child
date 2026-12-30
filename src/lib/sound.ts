@@ -1,9 +1,11 @@
 import { audioName } from './audio-name';
 
-export type Say = readonly ['en' | 'vi', string];
+/** The third part is the speed; left out, a line plays as recorded. */
+export type Say = readonly ['en' | 'vi', string, number?];
 
 /** iPad Safari unlocks audio per element, so every line plays through this one. */
 const voice = typeof Audio === 'undefined' ? null : new Audio();
+if (voice) Object.assign(voice, { preservesPitch: true, webkitPreservesPitch: true });
 /** Lines already downloaded, so they start the moment they are asked for. */
 const ready = new Map<string, string>();
 const pathOf = ([lang, text]: Say) => `/audio/${audioName(lang, text)}`;
@@ -34,7 +36,7 @@ export function hush() {
 export async function say(...lines: Say[]): Promise<boolean> {
   hush();
   const mine = turn;
-  for (const [lang, text] of lines) {
+  for (const [lang, text, speed = 1] of lines) {
     if (!voice || mine !== turn) return false;
     await new Promise<void>((resolve) => {
       const done = () => {
@@ -48,7 +50,10 @@ export async function say(...lines: Say[]): Promise<boolean> {
       finishLine = done;
       voice.onended = voice.onerror = done;
       const path = pathOf([lang, text]);
+      // Loading a new source puts the speed back to the default one.
+      voice.defaultPlaybackRate = speed;
       voice.src = ready.get(path) ?? path;
+      voice.playbackRate = speed;
       voice.play().catch(done);
     });
   }

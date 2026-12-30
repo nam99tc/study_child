@@ -55,13 +55,13 @@ export function Station({ station, profile, onExit, onWord, onSeen, onFinish, on
   station: StationData; profile: Profile; onFinish: (stars: number, tier: Tier, asked: string[]) => void; onReach: (at: number) => void;
 }) {
   // Everything about this visit is fixed on entry, so saving progress mid-way cannot reshuffle it.
-  const [visit] = useState(() => {
+  const prepare = (tier: Tier, resume = 0) => {
     const plays = profile.plays[station.id] ?? 0;
     const warm = warmupFor(profile, station.id);
-    const tier = tierOf(profile, station.id);
     const phases: Phase[] = [{ k: 'story' }, { k: 'warmup' }, { k: 'learn' }, ...pickGames(station, plays, tier).map((id): Phase => ({ k: 'game', id })), ...(station.reading ? [{ k: 'reading' } as const] : []), { k: 'quiz' }, { k: 'win' }];
-    return { plays, warm, phases, tier, quiz: drawQuiz(station, profile, tier), seen: profile.seen, resume: profile.resume?.id === station.id ? profile.resume.at : 0 };
-  });
+    return { plays, warm, phases, tier, quiz: drawQuiz(station, profile, tier), seen: profile.seen, resume };
+  };
+  const [visit, setVisit] = useState(() => prepare(tierOf(profile, station.id), profile.resume?.id === station.id ? profile.resume.at : 0));
   const { phases, warm } = visit;
   const [at, setAt] = useState(0);
   const [stars, setStars] = useState(0);
@@ -80,9 +80,9 @@ export function Station({ station, profile, onExit, onWord, onSeen, onFinish, on
   return (
     <Frame stage={station.stage} at={at} total={phases.length - 1} icon={station.icon} mood={mood} profile={profile} phase={id} onExit={onExit}
       helper={phase.k === 'quiz' || phase.k === 'warmup' || (phase.k === 'game' && !quiet.includes(phase.id))}>
-      {phase.k === 'story' && <Story station={station} profile={profile} resume={visit.resume > 1 ? () => goTo(Math.min(visit.resume, phases.length - 2)) : undefined} onNext={next} />}
+      {phase.k === 'story' && <Story station={station} profile={profile} level={visit.tier} onLevel={(t) => setVisit(prepare(t))} resume={visit.resume > 1 ? () => goTo(Math.min(visit.resume, phases.length - 2)) : undefined} onNext={next} />}
       {phase.k === 'warmup' && <Quiz {...shared} questions={warm} intro={VI.warmup} onDone={next} />}
-      {phase.k === 'learn' && <Learn key={String(tips)} station={station} profile={profile} only={visit.plays === 0 ? undefined : tips ? 'grammar' : 'book'} onGrammar={() => setTips(true)} onNext={next} onWord={onWord} onMood={setMood} />}
+      {phase.k === 'learn' && <Learn key={String(tips)} station={station} profile={profile} only={visit.plays === 0 && visit.tier === 1 ? undefined : tips ? 'grammar' : 'book'} onGrammar={() => setTips(true)} onNext={next} onWord={onWord} onMood={setMood} />}
       {phase.k === 'game' && <BuildOrPlay key={phase.id} id={phase.id} station={station} pup={profile.pup} talker={talkerOf(profile)} {...shared} onDone={next} />}
       {phase.k === 'reading' && <ReadingTask reading={station.reading!} shared={shared} onDone={next} />}
       {phase.k === 'quiz' && <Quiz {...shared} teach questions={visit.quiz} intro={VI.quiz} onDone={(first) => {
@@ -112,7 +112,14 @@ function ReadingTask({ reading, shared, onDone }: { reading: Reading; shared: { 
   );
 }
 
-function Story({ station, profile, resume, onNext }: { station: StationData; profile: Profile; resume?: () => void; onNext: () => void }) {
+/** Every level is open: the app suggests one, the child decides. */
+export const Levels = ({ at, onPick }: { at: Tier; onPick: (t: Tier) => void }) => (
+  <div className="levels" role="group" aria-label="Chọn cấp độ">{([[1, 'Dễ'], [2, 'Vừa'], [3, 'Khó']] as const).map(([t, name]) => (
+    <button key={t} data-level={t} className={t === at ? 'on' : ''} aria-pressed={t === at} onClick={() => { fx.tap(); if (t !== at) onPick(t); }}><span>{Array.from({ length: t }, (_, i) => <Glyph key={i} i="star" />)}</span>{name}</button>
+  ))}</div>
+);
+
+function Story({ station, profile, level, onLevel, resume, onNext }: { station: StationData; profile: Profile; level: Tier; onLevel: (t: Tier) => void; resume?: () => void; onNext: () => void }) {
   useEffect(() => { void say(['vi', station.story]); }, [station]);
   return (
     <section className="story">
@@ -120,6 +127,7 @@ function Story({ station, profile, resume, onNext }: { station: StationData; pro
       <div className="bubble-box">
         <h1 lang="en">{station.title}</h1>
         <p>{station.story}</p>
+        <Levels at={level} onPick={onLevel} />
         <div className="row">
           <Round i="speaker" label="Nghe lại" kind="blue" onClick={() => void say(['vi', station.story])} />
           <Big onClick={resume ?? onNext}>{resume ? 'Học tiếp' : 'Đi thôi!'} <Glyph i="next" /></Big>

@@ -81,6 +81,9 @@ export function clips(text: string): string[] {
   words(text.slice(at));
   return out;
 }
-export const speak = (text: string): Say[] => clips(text).map((t): Say => ['vi', t]);
+/** The recorded voice drags, single words most of all; this brings maths lines to a natural pace. */
+const pace = (text: string) => { const n = text.split(' ').length; return n === 1 ? 1.5 : n < 4 ? 1.4 : n < 8 ? 1.28 : 1.22; };
+export const clip = (text: string): Say => ['vi', text, pace(text)];
+export const speak = (text: string): Say[] => clips(text).map(clip);
 /** Clips that any made-up number may need. */
 export const NUMBER_CLIPS = [...Array.from({ length: 100 }, (_, n) => under100(n)), ...DIGIT.map((d) => `${d} trăm`), ...DIGIT.slice(1).map((d) => `linh ${d}`), 'nghìn', 'triệu', 'tỉ', 'phẩy', 'phần', 'phần tư', 'và', ...Object.values(SIGN), 'bằng bao nhiêu?', 'mấy', 'tư', 'nhất', 'trên'];

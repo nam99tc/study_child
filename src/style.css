@@ -58,8 +58,6 @@ h1, h2, h3, p { margin: 0; }
 .disc { width: 124px; height: 124px; border-radius: 50%; background: #fff; border: 8px solid var(--sun); box-shadow: 0 9px 0 rgba(60, 30, 80, .25); padding: 16px; position: relative; transition: transform .15s; }
 .node:active .disc { transform: scale(.94); }
 .node.here .disc { animation: beat 1.3s infinite; border-color: var(--go); }
-.node.locked .disc { border-color: #c9c4d6; } .node.locked .icon { filter: grayscale(1); opacity: .45; }
-.lock { position: absolute; right: -8px; bottom: -8px; background: #6e6685; color: #fff; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; }
 .plate { margin-top: -4px; background: #fff; border-radius: 20px; padding: 3px 18px 5px; display: flex; flex-direction: column; align-items: center; box-shadow: var(--shadow); position: relative; }
 .plate b { font-weight: 800; font-size: 22px; line-height: 1.1; } .plate small { font-size: 16px; }
 .gift { width: auto; } .gift .disc { width: 104px; height: 104px; } .gift.open .disc { animation: beat 1s infinite; }
@@ -295,3 +293,5 @@ button:active { filter: brightness(.94); }
 .mstack { flex-direction: column; align-items: center; gap: 10px; } .mstack .mpic { height: calc(var(--ph, 27vh) * .42); max-width: 80vw; } .because { border-top: 2px dashed var(--line); padding-top: 6px; }
 
 .manswers.roomy { grid-template-columns: repeat(2, 1fr); width: min(780px, 94vw); gap: 12px; } .manswers.roomy .answer { min-height: 80px; } .manswers.roomy .mface { font-size: min(42px, calc(min(480px, 56vw) / var(--n))); }
+.levels { display: flex; gap: 12px; margin: 14px 0; justify-content: center; } .levels button { min-width: 104px; min-height: 70px; border-radius: 24px; background: #f1ecfb; border: 5px solid transparent; font-size: 23px; font-weight: 800; padding: 4px 14px; line-height: 1.15; } .levels span { display: flex; justify-content: center; font-size: 22px; color: #b9aedb; } .levels .on { background: #fff6d6; border-color: var(--sun); } .levels .on span { color: #ff8a1f; }
+.story .big { white-space: nowrap; } .story .row { flex-wrap: wrap; }

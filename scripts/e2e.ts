@@ -186,11 +186,11 @@ async function play(course: CourseId, touch: boolean) {
   // Leaving in the middle offers to continue, and gives no stars. A second child starts clean.
   await d.hit(page.locator('.kid.add')); await d.hit(page.locator('[data-pup=cam]')); await page.locator('input').fill('Bống');
   await d.hit(page.locator(`[data-course="${course}"]`)); await d.hit(page.locator("[data-subject=en]"));
-  if ((await page.locator('.node.locked').count()) !== chapters[0].stations.length - 1) problems.add(`${tag}: second child is not a fresh start`);
+  if ((await page.locator('.node .stars .on').count())) problems.add(`${tag}: second child is not a fresh start`);
   await d.hit(page.locator(`[data-station="${list[0].id}"]`)); await page.waitForTimeout(600); await d.hit(page.locator('.story .big'));
   await d.hit(page.locator('.learn .round.go')); await page.waitForTimeout(100);
   await d.hit(page.locator('.station .round').first());
-  if ((await page.locator('.node.locked').count()) !== chapters[0].stations.length - 1) problems.add(`${tag}: leaving early unlocked something`);
+  if ((await page.locator('.node .stars .on').count())) problems.add(`${tag}: leaving early gave stars`);
   await d.hit(page.locator(`[data-station="${list[0].id}"]`));
   if (!(await page.getByText('Học tiếp').count())) problems.add(`${tag}: no way to continue`);
   await ctx.close();

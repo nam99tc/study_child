@@ -7,7 +7,7 @@ import { Icon } from '../art/WordArt';
 import { VI } from '../content/speech';
 import type { CourseId, StageId } from '../content/types';
 import { fx, hush, say } from '../lib/sound';
-import { isOpen, passed, type Profile } from '../lib/store';
+import { passed, type Profile } from '../lib/store';
 
 const WIDE: [number, number][] = [[13, 60], [33, 28], [54, 58], [74, 27], [91, 57]];
 const TALL: [number, number][] = [[24, 80], [70, 64], [28, 46], [70, 28], [40, 10]];
@@ -56,15 +56,14 @@ export function MapScreen({ profile, subject, music, onHome, onAlbum, onMusic, o
   const tall = useTall();
   const pts = tall ? TALL : WIDE;
   const allDone = done(chapter);
-  const here = list.findIndex((s, i) => isOpen(profile, list, i) && !profile.stars[s.id]);
+  const here = list.findIndex((s) => !profile.stars[s.id]);
   const { stamped } = subject;
   useEffect(() => {
     const who = profile.id + subject.key;
-    if (greeted !== who) { greeted = who; void say(['vi', subject.say.map]); }
+    if (greeted !== who) { greeted = who; void say(['vi', subject.say.map, subject.key === 'math' ? 1.22 : 1]); }
     return hush;
   }, [profile.id, subject.key, subject.say.map]);
   const openGift = () => {
-    if (!allDone) { fx.wrong(); void say(['vi', VI.giftLocked]); return; }
     if (!profile.gifts.includes(gift)) { fx.right(); onTest(gift); return; }
     fx.win();
     burstCentre(90);
@@ -88,14 +87,13 @@ export function MapScreen({ profile, subject, music, onHome, onAlbum, onMusic, o
           <path d={trail(pts, tall)} className="trail-edge" /><path d={trail(pts, tall)} className="trail-road" /><path d={trail(pts, tall)} className="trail-dash" />
         </svg>
         {list.map((s, i) => {
-          const open = isOpen(profile, list, i);
-          const sleepy = open && profile.stars[s.id] && subject.due(s.id);
+          const sleepy = profile.stars[s.id] && subject.due(s.id);
           const medal = !sleepy && subject.strong(s.id);
           return (
-            <button key={s.id} data-station={s.id} className={`node ${open ? '' : 'locked'} ${i === here ? 'here' : ''}`} style={{ left: `${pts[i][0]}%`, top: `${pts[i][1]}%` }}
-              onClick={() => { if (open) { fx.right(); onOpen(s.id); } else { fx.wrong(); void say(['vi', VI.locked]); } }}>
-              <span className="disc"><Icon name={s.icon} />{(sleepy || medal) && <span className="badge"><Icon name={sleepy ? 'zzz' : 'sports-medal'} /></span>}{!open && <span className="lock"><Glyph i="lock" /></span>}</span>
-              <span className="plate"><b lang={s.en ? 'en' : undefined}>{s.title}</b><small>{s.sub}</small>{open && <span className="level"><Stars n={profile.stars[s.id] ?? 0} />{passed(profile, s.id) > 0 && <em>Cấp {Math.min(3, passed(profile, s.id) + 1)}</em>}</span>}</span>
+            <button key={s.id} data-station={s.id} className={`node ${i === here ? 'here' : ''}`} style={{ left: `${pts[i][0]}%`, top: `${pts[i][1]}%` }}
+              onClick={() => { fx.right(); onOpen(s.id); }}>
+              <span className="disc"><Icon name={s.icon} />{(sleepy || medal) && <span className="badge"><Icon name={sleepy ? 'zzz' : 'sports-medal'} /></span>}</span>
+              <span className="plate"><b lang={s.en ? 'en' : undefined}>{s.title}</b><small>{s.sub}</small><span className="level"><Stars n={profile.stars[s.id] ?? 0} />{passed(profile, s.id) > 0 && <em>Cấp {Math.min(3, passed(profile, s.id) + 1)}</em>}</span></span>
             </button>
           );
         })}
@@ -116,7 +114,7 @@ export function MapScreen({ profile, subject, music, onHome, onAlbum, onMusic, o
         <div className="prize" onClick={() => setPicking(false)}>
           <div className="bubble-box centre picker" onClick={(e) => e.stopPropagation()}><h1>{subject.say.courses}</h1>
             <div className="courses">{subject.courses.map((c) => { const all = c.chapters.flatMap((x) => x.stations); return <button key={c.id} data-course={c.id} className={c.id === course.id ? 'on' : ''} onClick={() => { fx.right(); setPicking(false); onCourse(c.id); }}><Icon name={c.icon} /><b>{c.age}</b><small>{all.filter((s) => profile.stars[s.id]).length}/{all.length} trạm</small></button>; })}</div>
-            {chapters.every((_, n) => done(n)) && <Big onClick={() => onTest(subject.final(course.id))}>Thi cuối khóa <Icon name="graduation-cap" /></Big>}
+            <Big onClick={() => onTest(subject.final(course.id))}>Thi cuối khóa <Icon name="graduation-cap" /></Big>
             <Big kind="white" onClick={() => setPicking(false)}>Đóng</Big>
           </div>
         </div>

@@ -132,6 +132,6 @@ export const markCheck = (d: Data, id: string, check: string, percent: number) =
 export const passed = (p: Profile, station: string) => p.tiers[station] ?? (p.stars[station] ? 1 : 0);
 export const tierOf = (p: Profile, station: string) => Math.min(3, passed(p, station) + 1) as Tier;
 
-/** The first station of every chapter is open, so older children can start further on; the rest open in order. */
+/** The map lets children enter any station; the daily mission and free play draw only from these, the ones they have reached. */
 export const isOpen = (p: Profile, chapter: { id: string }[], index: number) =>
   index === 0 || (p.stars[chapter[index].id] ?? 0) > 0 || (p.stars[chapter[index - 1].id] ?? 0) > 0;

@@ -16,7 +16,7 @@ import { Make } from './Make';
 import { Mtext, Pic } from './Pic';
 import { MV, YES } from './text';
 import type { MathGame, Opt, Problem } from './types';
-import { speak } from './voice';
+import { clip, speak } from './voice';
 
 export type Skin = 'plain' | 'bubbles' | 'runner' | 'rocket';
 const TINTS = ['#ff7fc0', '#59b8f2', '#ffd02e', '#7fd05c'];
@@ -27,7 +27,7 @@ const Face = ({ o }: { o: Opt }) => (o.pic ? <Pic p={o.pic} /> : <b className="m
 const cheer = (p: Problem): Say[] => {
   const line = p.ask.split(/(?:[.:] )/).find((t) => /(^|[\s(])\?($|[\s)])/.test(t));
   const answer = p.options?.find((o) => o.id === p.answer)?.text;
-  return line && answer && !/[\p{L}]{3}/u.test(line) ? speak(line.replace(/(^|[\s(])\?($|[\s)])/, `$1${answer.replace(/ .*/, '')}$2`)) : [['vi', YES[Math.floor(Math.random() * YES.length)]]];
+  return line && answer && !/[\p{L}]{3}/u.test(line) ? speak(line.replace(/(^|[\s(])\?($|[\s)])/, `$1${answer.replace(/ .*/, '')}$2`)) : [clip(YES[Math.floor(Math.random() * YES.length)])];
 };
 
 /** Problems one after another. The skin decides how a choice is made; hands-on problems always bring their own tools. */
@@ -54,7 +54,7 @@ export function Play({ problems, skin, intro, teach, type, pup, stage, onDone, o
     setQuiz(after); setWrong([]); setWon(false); setTurn(turn + 1);
   });
   const ask = useMemo(() => speak(p.ask), [p]);
-  useEffect(() => { void say(...(turn === 0 && teach && intro ? [['vi', intro] as const] : []), ...ask);
+  useEffect(() => { void say(...(turn === 0 && teach && intro ? [clip(intro)] : []), ...ask);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn]);
 
@@ -64,7 +64,7 @@ export function Play({ problems, skin, intro, teach, type, pup, stage, onDone, o
     fx.wrong(); mood('oops');
     if (quiz.misses === 0 && !isRepeat(quiz)) onAnswer?.(Number(quiz.queue[0]), false);
     setQuiz((q) => answerQuiz(q, false));
-    void say(...(quiz.misses >= 1 ? speak(p.why) : [['vi', MV.retry] as const, ...ask]));
+    void say(...(quiz.misses >= 1 ? speak(p.why) : [clip(MV.retry), ...ask]));
   }, [ask, mood, p, quiz, onAnswer]);
   const right = (at: { x: number; y: number }) => {
     const next = answerQuiz(quiz, true);
@@ -154,7 +154,7 @@ export function Match({ pairs, intro, teach, onDone, onMood }: { pairs: [string,
   const [found, setFound] = useState<number[]>([]);
   const mood = useMood(onMood);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => { if (teach) void say(['vi', intro]); return () => clearTimeout(timer.current); }, [intro, teach]);
+  useEffect(() => { if (teach) void say(clip(intro)); return () => clearTimeout(timer.current); }, [intro, teach]);
   const advance = useAdvance(onDone);
   const flip = (c: Side, el: Element) => {
     if (found.includes(c.pair) || up.includes(c.id)) return;
@@ -169,7 +169,7 @@ export function Match({ pairs, intro, teach, onDone, onMood }: { pairs: [string,
       const all = [...found, c.pair];
       setFound(all); setUp([]); mood('happy');
       const at = middle(el); burst(at.x, at.y, 14); fx.right();
-      if (all.length === pairs.length) advance.win(say(['vi', YES[0]]));
+      if (all.length === pairs.length) advance.win(say(clip(YES[0])));
     } else timer.current = setTimeout(() => setUp([]), 1500);
   };
   return (
