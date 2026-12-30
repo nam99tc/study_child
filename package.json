@@ -1,0 +1,34 @@
+{
+  "name": "puppy-english",
+  "version": "2.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "start": "vite preview --host --port 5180 --strictPort",
+    "test": "vitest run",
+    "gen:icons": "tsx scripts/gen-icons.ts",
+    "gen:audio": "tsx scripts/gen-audio.ts",
+    "e2e": "tsx scripts/e2e.ts",
+    "desktop": "bash desktop/build.sh",
+    "desktop:release": "npm run build && bash desktop/build.sh"
+  },
+  "dependencies": {
+    "@fontsource/baloo-2": "^6.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@iconify-json/fluent-emoji-flat": "^1.2.6",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "playwright": "^1.65.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

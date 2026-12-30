@@ -1,0 +1,43 @@
+/* Rescue pups: transforms and opacity only. Moving groups are drawn around their own (0, 0). */
+.pp-all, .pp-head, .pp-ear, .pp-tail, .pp-pack, .pp-wave, .pp-rotor, .pp-fore, .pp-hind, .pp-shin, .pp-hock { transform-origin: 0 0; }
+.pp-head { animation: pp-nod 3.6s ease-in-out infinite; }
+.pp-tail { animation: pp-wag .5s ease-in-out infinite alternate; }
+.pp-blink { opacity: 0; animation: pp-blink 4.200s linear infinite; }
+.pp-ear-l { animation: pp-ear 3.6s ease-in-out infinite; }
+.pp-ear-r { animation: pp-ear 3.6s ease-in-out infinite reverse; }
+.pup-happy .pp-all { animation: pp-hop .55s cubic-bezier(.3, 0, .5, 1) infinite alternate; }
+.pup-happy .pp-tail, .pup-run .pp-tail { animation-duration: .2s; }
+.pup-happy .pp-wave { animation: pp-wave .32s ease-in-out infinite alternate; }
+.pup-happy .pp-ear-l, .pup-run .pp-ear-l { animation: pp-flap .55s ease-in-out infinite alternate; }
+.pup-happy .pp-ear-r, .pup-run .pp-ear-r { animation: pp-flap-r .55s ease-in-out infinite alternate; }
+.pup-happy .pp-rotor, .pup-run .pp-rotor { animation: pp-spin .16s linear infinite alternate; }
+.pup-oops .pp-head { transform: rotate(-8deg); animation: pp-sad .45s ease-out; }
+.pup-oops .pp-tail { transform: rotate(-52deg); animation: none; }
+.pup-oops .pp-ear { animation: none; }
+.pup-oops .pp-ear-l { transform: rotate(-16deg); }
+.pup-oops .pp-ear-r { transform: rotate(16deg); }
+.pp-sweat { animation: pp-drip 1.200s ease-in infinite; }
+.pup-run .pp-all { animation: pp-bound .21s ease-in-out infinite alternate; }
+.pup-run .pp-ear-l, .pup-run .pp-ear-r { animation-duration: .21s; }
+.pup-run .pp-fore { animation: pp-fore .21s ease-in-out infinite alternate; }
+.pup-run .pp-hind { animation: pp-hind .21s ease-in-out infinite alternate; }
+.pup-run .pp-shin { animation: pp-shin .21s ease-in-out infinite alternate; }
+.pup-run .pp-hock { animation: pp-hock .21s ease-in-out infinite alternate; }
+.pup-run .pp-far, .pup-run .pp-far .pp-shin, .pup-run .pp-far .pp-hock { animation-delay: -.36s; }
+.team .pup:nth-child(2n) .pp-all, .win-pups .pup:nth-child(2n) .pp-all { animation-delay: -.3s; }
+@keyframes pp-nod { 50% { transform: rotate(2.500deg); } }
+@keyframes pp-wag { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
+@keyframes pp-blink { 0%, 94% { opacity: 0; } 95%, 98% { opacity: 1; } 99%, 100% { opacity: 0; } }
+@keyframes pp-ear { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-5deg); } 90% { transform: rotate(3deg); } }
+@keyframes pp-flap { to { transform: rotate(9deg); } }
+@keyframes pp-flap-r { to { transform: rotate(-9deg); } }
+@keyframes pp-hop { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+@keyframes pp-wave { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+@keyframes pp-spin { to { transform: scaleX(.12); } }
+@keyframes pp-sad { from { transform: rotate(0); } 60% { transform: rotate(-12deg); } }
+@keyframes pp-drip { from { transform: translateY(-4px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(14px); opacity: 0; } }
+@keyframes pp-bound { to { transform: translateY(-9px); } }
+@keyframes pp-fore { to { transform: rotate(82deg); } }
+@keyframes pp-hind { to { transform: rotate(-78deg); } }
+@keyframes pp-shin { to { transform: rotate(34deg); } }
+@keyframes pp-hock { to { transform: rotate(-26deg); } }

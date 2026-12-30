@@ -1,0 +1,22 @@
+ĐỘI CÚN TIẾNG ANH - HƯỚNG DẪN MỞ TRÊN WINDOWS 10 / 11
+
+CÁCH 1: CÀI VÀO MÁY (nên dùng)
+1. Bấm đúp vào DoiCunTiengAnh-Setup.exe, bấm "Cài đặt", rồi bấm "Hoàn thành".
+2. Lần sau bấm đúp vào hình chú cún "Đội Cún Tiếng Anh" trên màn hình.
+
+CÁCH 2: KHÔNG CÀI
+Chép DoiCunTiengAnh-Portable.exe vào máy rồi bấm đúp để học.
+
+NẾU WINDOWS HIỆN BẢNG XANH "Windows protected your PC"
+Bảng này hiện vì chương trình làm trong gia đình, chưa mua chữ ký số.
+Chỉ làm tiếp khi tập tin do chính người nhà gửi:
+1. Bấm "More info" (Thông tin thêm).
+2. Bấm "Run anyway" (Vẫn chạy).
+
+CẦN BIẾT
+- Trong app có hai môn: Tiếng Anh và Toán. Mở app, chọn tên bé, rồi chọn môn.
+- Không cần Internet, không cần tài khoản.
+- Tiến độ học nằm trên từng máy, không tự chuyển sang máy khác.
+- Học xong chỉ cần đóng cửa sổ.
+- Có bản mới: chạy bộ cài mới, không cần gỡ bản cũ, tiến độ vẫn còn.
+- Gỡ bỏ: Cài đặt (Settings) > Ứng dụng (Apps) > Đội Cún Tiếng Anh.
