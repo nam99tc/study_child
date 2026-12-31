@@ -330,7 +330,7 @@ export function seasons(): Station {
       L("What's your favourite season?", 'Bạn thích mùa nào nhất?'),
       L("I like autumn because it's cool.", 'Tớ thích mùa thu vì trời mát.'),
       L("It's cold in Britain in December.", 'Tháng Mười hai ở nước Anh trời lạnh.'),
-      L('I wear a coat in winter.', 'Mùa đông tớ mặc áo khóac.'),
+      L('I wear a coat in winter.', 'Mùa đông tớ mặc áo khoác.'),
       L('School starts in September.', 'Năm học bắt đầu vào tháng Chín.'),
       L('My birthday is in November.', 'Sinh nhật tớ vào tháng Mười một.'),
       L('Is it windy in October?', 'Tháng Mười trời có gió không?'),

@@ -2,16 +2,19 @@ import '@fontsource/baloo-2/500.css';
 import '@fontsource/baloo-2/700.css';
 import '@fontsource/baloo-2/800.css';
 import { useEffect, useState } from 'react';
+import { Base } from './base/Base';
 import { createRoot } from 'react-dom/client';
 import { COURSES, stationById } from './content/stations';
 import { VI, PRAISE } from './content/speech';
 import { challengeFor, dayKey, dueIn, finalFor, remembered, upgrade } from './lib/lesson';
 import { preload, setMusic, wakeAudio, type Say } from './lib/sound';
+import { speakTo } from './lib/address';
 import * as store from './lib/store';
 import { Album, Parents, Review } from './screens/Extras';
 import { MATH_VIEWS, mathCourse, mathStation } from './math/courses';
 import { isDue, isStrong } from './math/lesson';
 import { MathMission, MathPlayground, MathStation, MathTest } from './math/MathStation';
+import { Secrets } from './math/Secrets';
 import { MathReview } from './math/Review';
 import { MV } from './math/text';
 import { Home, NewKid, Subjects, englishStars, mathStars } from './screens/Home';
@@ -21,7 +24,7 @@ import { Mission, Station } from './screens/Station';
 import { Test } from './screens/Test';
 import './style.css';
 
-type View = { k: 'home' | 'new' | 'parents' } | { k: 'subjects' | 'album'; kid: string } | { k: 'map' | 'mission' | 'playground'; kid: string; on: 'en' | 'math' } | { k: 'station'; kid: string; id: string } | { k: 'test'; kid: string; id: string };
+type View = { k: 'home' | 'new' | 'parents' } | { k: 'subjects' | 'album' | 'secrets' | 'base'; kid: string } | { k: 'map' | 'mission' | 'playground'; kid: string; on: 'en' | 'math'; from?: string } | { k: 'station'; kid: string; id: string } | { k: 'test'; kid: string; id: string };
 const storage = () => window.localStorage;
 /** Math ids start with "m" and a class number; everything else is English. */
 const isMath = (id: string) => /^m\d/.test(id);
@@ -41,12 +44,14 @@ function App() {
     window.addEventListener('pointerdown', wakeAudio);
     return () => window.removeEventListener('pointerdown', wakeAudio);
   }, []);
-  useEffect(() => { void preload([...Object.values(VI).map((t): Say => ['vi', t]), ...PRAISE.map((t): Say => ['en', t])]); }, []);
   const toggleMusic = () => setData((d) => ({ ...d, music: !d.music }));
   const kid = 'kid' in view ? data.profiles.find((p) => p.id === view.kid) : undefined;
+  const age = kid ? Math.max(kid.course, kid.maths) : 0;
+  speakTo(age);
+  useEffect(() => { void preload([...Object.values(VI).map((t): Say => ['vi', t]), ...PRAISE.map((t): Say => ['en', t])]); }, [age]);
 
   const hooks = (id: string, on: 'en' | 'math' = 'en') => ({
-    onExit: () => setView({ k: 'map', kid: id, on }),
+    onExit: () => setView({ k: 'map', kid: id, on, from: 'id' in view ? view.id : undefined }),
     onSkill: (w: string, ok: boolean) => setData((d) => store.markWord(d, id, w, ok)),
     onWord: (w: string, ok: boolean) => setData((d) => store.markWord(d, id, w, ok)),
     onSeen: (g: string) => setData((d) => store.sawGame(d, id, g)),
@@ -59,17 +64,20 @@ function App() {
       setView({ k: 'subjects', kid: id });
     }} />;
     if (view.k === 'parents') return <Parents data={data} onBack={() => setView({ k: 'home' })} onRemove={(id) => setData((d) => store.removeProfile(d, id))} onCourse={(id, c) => setData((d) => store.setCourse(d, id, c))} onMaths={(id, c) => setData((d) => store.setMaths(d, id, c))} onImport={(d) => setData(upgrade(d))} />;
-    if (kid && view.k === 'subjects') return <Subjects profile={kid} onBack={() => setView({ k: 'home' })} onPick={(on) => setView({ k: 'map', kid: kid.id, on })} />;
+    if (kid && view.k === 'subjects') return <Subjects profile={kid} onBack={() => setView({ k: 'home' })} onPick={(on) => setView({ k: 'map', kid: kid.id, on })} onBase={() => setView({ k: 'base', kid: kid.id })} />;
+    if (kid && view.k === 'base') return <Base profile={kid} onBack={() => setView({ k: 'subjects', kid: kid.id })} onBuy={(id, price) => setData((d) => store.buy(d, kid.id, id, price))}
+      onPlace={(id, at) => setData((d) => store.place(d, kid.id, id, at))} onScene={(s) => setData((d) => store.setScene(d, kid.id, s))} />;
     if (kid && view.k === 'map') {
       const subject = subjectOf(view.on, kid);
-      return <MapScreen key={`${kid.id}${view.on}${subject.course}`} profile={kid} subject={subject} music={data.music} onMusic={toggleMusic} onHome={() => setView({ k: 'subjects', kid: kid.id })} onAlbum={() => setView({ k: 'album', kid: kid.id })}
+      return <MapScreen key={`${kid.id}${view.on}${subject.course}`} from={view.from} profile={kid} subject={subject} music={data.music} onMusic={toggleMusic} onHome={() => setView({ k: 'subjects', kid: kid.id })} onAlbum={() => setView({ k: 'album', kid: kid.id })}
         onOpen={(id) => setView({ k: 'station', kid: kid.id, id })} onTest={(id) => setView({ k: 'test', kid: kid.id, id })} onCourse={(c) => setData((d) => (view.on === 'en' ? store.setCourse : store.setMaths)(d, kid.id, c))}
-        onMission={() => setView({ k: 'mission', kid: kid.id, on: view.on })} onPlayground={() => setView({ k: 'playground', kid: kid.id, on: view.on })} />;
+        onMission={() => setView({ k: 'mission', kid: kid.id, on: view.on })} onPlayground={() => setView({ k: 'playground', kid: kid.id, on: view.on })} onSecrets={view.on === 'math' ? () => setView({ k: 'secrets', kid: kid.id }) : undefined} />;
     }
     if (kid && view.k === 'mission' && view.on === 'math') return <MathMission profile={kid} stage={mathCourse(kid.maths).scene} {...hooks(kid.id, 'math')} onFinish={() => setData((d) => store.stampDay(d, kid.id, mathDay()))} />;
     if (kid && view.k === 'mission') return <Mission profile={kid} {...hooks(kid.id)} onFinish={() => setData((d) => store.stampDay(d, kid.id, dayKey()))} />;
     if (kid && view.k === 'playground' && view.on === 'math') return <MathPlayground profile={kid} stage={mathCourse(kid.maths).scene} {...hooks(kid.id, 'math')} />;
     if (kid && view.k === 'playground') return <Playground profile={kid} {...hooks(kid.id)} />;
+    if (kid && view.k === 'secrets') return <Secrets profile={kid} onExit={() => setView({ k: 'map', kid: kid.id, on: 'math' })} onRecord={(id, n) => setData((d) => store.setRecord(d, kid.id, id, n))} />;
     if (kid && view.k === 'album') return <Album profile={kid} onBack={() => setView({ k: 'subjects', kid: kid.id })} />;
     const sum = view.k === 'station' ? mathStation(view.id) : undefined;
     if (kid && sum) return <MathStation key={sum.id} station={sum} stage={mathCourse(Number(sum.id[1])).scene} profile={kid} {...hooks(kid.id, 'math')} onReach={(at) => setData((d) => store.setResume(d, kid.id, { id: sum.id, at }))}
@@ -77,7 +85,7 @@ function App() {
     if (kid && view.k === 'test' && isMath(view.id)) {
       const course = mathCourse(Number(view.id[1]));
       const chapter = course.chapters.findIndex((c) => c.id === view.id);
-      return <MathTest key={view.id} profile={kid} {...hooks(kid.id, 'math')} course={course} chapter={chapter}
+      return <MathTest key={view.id} profile={kid} {...hooks(kid.id, 'math')} course={course} chapter={chapter} onOpen={(s) => setView({ k: 'station', kid: kid.id, id: s })}
         onFinish={(percent) => setData((d) => { const next = store.markCheck(d, kid.id, view.id, percent); return chapter < 0 ? next : store.openGift(next, kid.id, view.id); })} />;
     }
     const station = view.k === 'station' ? stationById(view.id) : undefined;

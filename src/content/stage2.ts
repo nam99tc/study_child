@@ -476,7 +476,7 @@ function wearing(): Station {
     ['dress', 'cái váy', icon('dress'), "I'm wearing a dress."],
     ['jeans', 'quần bò', icon('jeans'), "I'm wearing jeans."],
     ['socks', 'đôi tất', icon('socks'), "I'm wearing socks."],
-    ['coat', 'áo khóac', icon('coat'), "I'm wearing a coat."],
+    ['coat', 'áo khoác', icon('coat'), "I'm wearing a coat."],
     ['scarf', 'khăn quàng cổ', icon('scarf'), "I'm wearing a scarf."],
     ['gloves', 'đôi găng tay', icon('gloves'), "I'm wearing gloves."],
   ]);
@@ -500,7 +500,7 @@ function wearing(): Station {
       L("I'm wearing a red hat.", 'Tớ đang đội một chiếc mũ đỏ.'),
       L("I'm wearing blue jeans.", 'Tớ đang mặc quần bò xanh dương.'),
       L('Are you wearing a scarf?', 'Bạn có đang quàng khăn không?'),
-      L("I'm not wearing a coat.", 'Lúc này tớ không mặc áo khóac.'),
+      L("I'm not wearing a coat.", 'Lúc này tớ không mặc áo khoác.'),
       L('My socks are yellow.', 'Đôi tất của tớ màu vàng.'),
     ],
     replies: [

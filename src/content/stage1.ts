@@ -365,7 +365,7 @@ function clothes(): Station {
     ['jeans', 'quần bò', icon('jeans'), "They're jeans."],
     ['socks', 'đôi tất', icon('socks'), "They're socks."],
     ['shoe', 'chiếc giày', icon('running-shoe'), "It's a shoe."],
-    ['coat', 'áo khóac', icon('coat'), "It's a coat."],
+    ['coat', 'áo khoác', icon('coat'), "It's a coat."],
     ['glasses', 'kính mắt', icon('glasses'), "They're glasses."],
   ]);
   return {

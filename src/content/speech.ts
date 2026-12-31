@@ -1,7 +1,9 @@
+import { BOSSES } from '../art/Boss';
+import { toOlder, you } from '../lib/address';
 import { STATIONS } from './stations';
 
 /** Everything the app says in Vietnamese outside the lessons. */
-export const VI = {
+const LINES = {
   who: 'Hôm nay ai đi giải cứu nào?',
   pickPup: 'Bé chọn một chú cún nhé!',
   pickStage: 'Bé học lớp mấy?',
@@ -36,17 +38,29 @@ export const VI = {
   which: 'Câu nào đúng?',
   grammar: 'Mình xem lại bí kíp nhé!',
   playground: 'Bé muốn chơi trò nào?',
+  base: 'Đây là căn cứ của bé! Bé đổi khúc xương lấy đồ rồi kéo vào chỗ mình thích nhé!',
+  bought: 'Đẹp quá! Căn cứ có thêm đồ mới rồi!',
+  short: 'Bé cần thêm khúc xương. Mình học thêm một trạm nhé!',
+  bossTired: 'Trùm buồn ngủ nên về mất rồi! Quà vẫn là của bé, lần sau mình gặp lại nhé!',
+  bossFriend: 'Hoan hô! Trùm đã thành bạn của bé rồi! Mời bạn ấy về căn cứ chơi nhé!',
+  back: 'Chào bé! Mình cùng làm nhiệm vụ hôm nay nhé!',
   sticker: 'Bé được thêm một nhãn dán mới!',
 } as const;
+/** The same lines, worded for the child who is playing now. */
+export const VI = Object.defineProperties({}, Object.fromEntries(Object.entries(LINES).map(([k, t]) => [k, { enumerable: true, get: () => you(t) }]))) as Readonly<Record<keyof typeof LINES, string>>;
+
+/** Said when the boss of a chapter shows up. */
+export const bossLine = (kind: number) => you(`${BOSSES[kind % BOSSES.length].name} đang giữ hộp quà! Bé trả lời đúng tám câu để kết bạn nhé!`);
 
 export const PRAISE = ['Great job!', 'Well done!', 'Excellent!', 'Good work!'];
 
 export function allSpeech(): { en: string[]; vi: string[] } {
   const en = new Set<string>(PRAISE);
-  const vi = new Set<string>(Object.values(VI));
+  const vi = new Set<string>([...Object.values(VI), ...BOSSES.map((_, i) => bossLine(i))].flatMap((t) => [t, toOlder(t)]));
   for (const s of STATIONS) {
     vi.add(s.story);
     vi.add(s.rescued);
+    if (s.stage === 1) { s.words.forEach((w) => vi.add(w.vi)); s.phrases.forEach((p) => vi.add(p.vi)); }
     en.add(s.title.replace('…', ''));
     s.words.forEach((w) => { en.add(w.en); en.add(w.sentence); });
     s.phrases.forEach((p) => en.add(p.en));

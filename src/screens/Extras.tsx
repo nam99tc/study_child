@@ -5,6 +5,7 @@ import { Icon, WordArt } from '../art/WordArt';
 import { COURSES } from '../content/stations';
 import { MATH_VIEWS, mathCourse } from '../math/courses';
 import { isDue, isStrong } from '../math/lesson';
+import { secretsOf } from '../math/secrets';
 import type { CourseId, Question } from '../content/types';
 import { PRIZES } from '../content/courses';
 import { PASS, dueIn, remembered } from '../lib/lesson';
@@ -51,7 +52,7 @@ function MathProgress({ p }: { p: Profile }) {
   const course = mathCourse(p.maths);
   const percent = (id: string) => (p.checks[id] === undefined ? 'chưa làm' : `${p.checks[id]}%`);
   return (
-    <section><h2>{p.name} · Toán {course.age}: {course.name}</h2><p>Bài thi cuối khóa: {percent(`m${course.id}-final`)}.</p>
+    <section><h2>{p.name} · Toán {course.age}: {course.name}</h2><p>Bài thi cuối khóa: {percent(`m${course.id}-final`)}. Bí kíp tính nhanh đã luyện: {secretsOf(course.id).filter((s) => p.records[s.id]).length}/{secretsOf(course.id).length}.</p>
       {course.chapters.map((ch) => (
         <Fragment key={ch.id}><h3>{ch.name} <small>(thử thách: {percent(ch.id)})</small></h3>
           <ul className="list">{ch.stations.map((s) => <li key={s.id}><b>{s.title}</b><span>{p.stars[s.id] ? `Cấp ${passed(p, s.id)}/3 · ${p.plays[s.id] ?? 1} lần chơi` : 'Chưa học'}</span><span>{!p.stars[s.id] ? '' : isStrong(p, s.id) ? 'Nhớ vững' : isDue(p, s.id) ? 'Cần ôn lại' : 'Đang ghi nhớ'}</span></li>)}</ul></Fragment>

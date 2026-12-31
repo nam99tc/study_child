@@ -2,7 +2,9 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { burst } from '../art/confetti';
 import { Pup } from '../art/Pup';
 import { WordArt } from '../art/WordArt';
+import { MEANING } from '../content/stations';
 import type { Question } from '../content/types';
+import { isLittle } from '../lib/address';
 import { answerQuiz, firstTryCount, isRepeat, showHint, shuffle, startQuiz } from '../lib/quiz';
 import { fx, hush, say, type Say } from '../lib/sound';
 import type { PupId } from '../lib/store';
@@ -15,7 +17,7 @@ import { useMood, type GameProps } from './useRounds';
 export function Quiz({ questions, intro, talker, teach, onDone, onWord, onMood }: Omit<GameProps, 'onDone' | 'stage'> & {
   questions: Question[]; intro: string; talker?: PupId; onDone: (firstTry: number) => void;
 }) {
-  const [quiz, setQuiz] = useState(() => startQuiz(questions.map((q) => q.id)));
+  const [quiz, setQuiz] = useState(() => startQuiz(questions.map((q) => q.id), isLittle() ? 2 : undefined));
   const [turn, setTurn] = useState(0);
   const [wrong, setWrong] = useState<string[]>([]);
   const [won, setWon] = useState(false);
@@ -51,7 +53,9 @@ export function Quiz({ questions, intro, talker, teach, onDone, onWord, onMood }
       mood('oops');
       setWrong([...wrong, id]);
       setQuiz(next);
-      if (spoken.length) void say(...spoken);
+      // The second miss means the word itself is not known yet.
+      const meaning = quiz.misses > 0 && q.say ? MEANING.get(q.wordId ?? '') : undefined;
+      if (spoken.length) void say(...spoken, ...(meaning ? [['vi', meaning] as const, ...spoken] : []));
       return;
     }
     fx.right();

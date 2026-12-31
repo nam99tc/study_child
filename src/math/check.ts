@@ -1,7 +1,10 @@
 import type { Tier } from '../content/types';
+import { toOlder } from '../lib/address';
 import { rand, seeded } from './kit';
 import { MATH_STATIONS, MATHS, MATH_PRIZES } from './courses';
 import { pairsFor } from './lesson';
+import { MAGIC, toChild } from './magic';
+import { SECRETS, shortWay, type Secret, type Task } from './secrets';
 import { MV, YES } from './text';
 import type { Card, MathStation, Pic, Problem } from './types';
 import { NUMBER_CLIPS, clips } from './voice';
@@ -70,7 +73,7 @@ export function iconsIn(v: unknown, out = new Set<string>()): Set<string> {
   else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (typeof x === 'string' && x && (['icon', 'li', 'ri', 'other', 'base'].includes(k) || (k === 'name' && (v as { k?: string }).k === 'icon'))) out.add(x); else iconsIn(x, out); }
   return out;
 }
-export const mathIcons = () => iconsIn([MATHS.map((c) => c.icon), MATHS, MATH_PRIZES, MATH_STATIONS.map((s) => sample(s, 60).flatMap(({ p }) => [picsOf(p), p.make]))]);
+export const mathIcons = () => iconsIn([MATHS.map((c) => c.icon), MATHS, MATH_PRIZES, MATH_STATIONS.map((s) => sample(s, 60).flatMap(({ p }) => [picsOf(p), p.make])), SECRETS, MAGIC]);
 
 const cardText = (c: Card) => [c.title, c.body];
 /** Every Vietnamese clip the maths side can need. */
@@ -82,6 +85,53 @@ export function mathSpeech(): string[] {
     for (const { p } of sample(s, 400)) { add(p.ask); add(p.why); }
     if (s.pairs) for (const t of TIERS) s.pairs(rand(seeded(t)), t).flat().forEach(add);
   }
+  for (const s of SECRETS) {
+    [s.rule, s.when ? `Dùng khi nào? ${s.when}` : '', s.why.body].forEach(add);
+    for (const t of tasksOf(s, 1500)) [t.ask, shortWay(t), ...t.fast.flatMap((x) => [x.do, `Vì ${x.because}`])].forEach(add);
+  }
+  // Read out after the race.
+  ['Đáp án', 'Bí kíp chỉ cần', 'bước!'].forEach(add);
+  for (const m of MAGIC) {
+    [...m.script.map(toChild), ...m.script.map((t) => toOlder(toChild(t))), m.secret, m.why].forEach(add);
+    const r = rand(seeded(5));
+    for (let i = 0; i < 1500; i++) { const p = m.make(r); add(p.ask); add(p.why); }
+    for (let n = 0; n < 1400; n++) if (!m.hear || m.hear === 'cards' ? n > 0 && n < 16 : m.hear.ok(n)) { add(toChild(m.reveal(n))); add(toOlder(toChild(m.reveal(n)))); }
+  }
+  return [...out];
+}
+/** Rehearsals must have one right answer, and every sum in the reasons must be true. */
+export function magicFaults(): string[] {
+  const out = new Set<string>();
+  for (const m of MAGIC) {
+    const r = rand(seeded(9));
+    for (const e of problemFaults({ ask: '', answer: 'x', options: [{ id: 'x', text: 'x' }, { id: 'y', text: 'y' }], why: m.why })) if (!/letters/.test(e)) out.add(`${m.id}: ${e}`);
+    for (let i = 0; i < 1500; i++) { const p = m.make(r); for (const e of problemFaults(p)) out.add(`${m.id}: ${e} | ${p.ask}`); }
+  }
+  return [...out];
+}
+
+export const tasksOf = (s: Secret, n: number): Task[] => { const r = rand(seeded(77)); return [s.example, ...Array.from({ length: n }, () => s.make(r))]; };
+/** A trick must be true, end at the answer, and take fewer steps than the usual way. */
+export function secretFaults(): string[] {
+  const out = new Set<string>();
+  const truth = (t: string) => problemFaults({ ask: '', answer: 'x', options: [{ id: 'x', text: 'x' }, { id: 'y', text: 'y' }], why: t }).filter((e) => !/letters/.test(e));
+  if (new Set(SECRETS.map((s) => s.id)).size !== SECRETS.length) out.add('an id is used twice');
+  for (const s of SECRETS) {
+    for (const e of [...truth(s.rule), ...truth(s.why.body), ...(s.why.pic?.k === 'big' ? truth(s.why.pic.text) : [])]) out.add(`${s.id}: ${e}`);
+    if (s.why.body.length > 230) out.add(`${s.id}: reason has ${s.why.body.length} letters`);
+    for (const t of tasksOf(s, 300)) {
+      const at = `${s.id} | ${t.ask} | ${t.answer}`;
+      const has = (line: string | undefined) => (line ?? '').replace(/\u00a0/g, '').match(/\d+(,\d+)?/g)?.at(-1) === String(t.answer).replace('.', ',');
+      if (t.slow.length <= t.fast.length) out.add(`${at}: not quicker, ${t.fast.length} steps against ${t.slow.length}`);
+      if (!has(t.slow.at(-1)) && !/^(Hình|Cái|Đoạn)/.test(t.slow.at(-1)!)) out.add(`${at}: usual way ends with ${t.slow.at(-1)}`);
+      if (/^(Hình|Cái|Đoạn)/.test(t.slow.at(-1)!) && t.slow.length !== t.answer) out.add(`${at}: usual way counts ${t.slow.length}`);
+      if (!has(t.fast.at(-1)!.do)) out.add(`${at}: quick way ends with ${t.fast.at(-1)!.do}`);
+      const p: Problem = { ask: t.ask, answer: 'x', options: [{ id: 'x', text: String(t.answer) }, { id: 'y', text: 'y' }], why: 'x' };
+      for (const e of problemFaults(p)) out.add(`${at}: ${e}`);
+      for (const line of [...t.slow, ...t.fast.flatMap((x) => [x.do, x.because])]) for (const e of truth(line)) out.add(`${at}: ${e}`);
+      for (const x of t.fast) if (x.because.length > 130 || x.do.length > 60) out.add(`${at}: long step ${x.do}`);
+    }
+  }
   return [...out];
 }
 
@@ -91,7 +141,7 @@ export function mathFaults(list = MATH_STATIONS): string[] {
   for (const s of list) {
     if (ids.has(s.id)) out.add(`${s.id}: used twice`); ids.add(s.id);
     if (!s.cards.length || !s.gens.length) out.add(`${s.id}: empty`);
-    for (const c of s.cards) { if (cardText(c)[1].length > 200) out.add(`${s.id}: card "${c.title}" is long`); if (c.trick && !c.because) out.add(`${s.id}: tip "${c.title}" does not say why`); if ((c.because?.body.length ?? 0) > 200) out.add(`${s.id}: reason of "${c.title}" is long`); if ((c.gen ?? 0) >= s.gens.length) out.add(`${s.id}: card "${c.title}" has no problem`);
+    for (const c of s.cards) { if (cardText(c)[1].length > 200) out.add(`${s.id}: card "${c.title}" is long`); if (c.trick && !c.because) out.add(`${s.id}: quick way "${c.title}" does not say why`); if ((c.because?.body.length ?? 0) > 200) out.add(`${s.id}: reason of "${c.title}" is long`); if ((c.gen ?? 0) >= s.gens.length) out.add(`${s.id}: card "${c.title}" has no problem`);
       for (const e of problemFaults({ ask: '', answer: 'x', options: [{ id: 'x', text: 'x' }, { id: 'y', text: 'y' }], why: c.body })) out.add(`${s.id}: card "${c.title}": ${e}`);
       if (c.because) for (const e of problemFaults({ ask: '', answer: 'x', options: [{ id: 'x', text: 'x' }, { id: 'y', text: 'y' }], why: c.because.body })) out.add(`${s.id}: reason of "${c.title}": ${e}`); }
     for (const { p, tier, gen } of sample(s)) for (const e of problemFaults(p)) out.add(`${s.id} gen ${gen} tier ${tier}: ${e} | ${p.ask} | ${p.answer}`);

@@ -37,5 +37,5 @@ export const PRIZES = [
   { icon: 'trophy', name: 'Cúp vàng' },
   { icon: 'crown', name: 'Vương miện' },
   { icon: 'gem-stone', name: 'Kim cương' },
-  { icon: 'unicorn', name: 'Kỳ lân' },
+  { icon: 'unicorn', name: 'Kì lân' },
 ];

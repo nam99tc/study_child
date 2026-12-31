@@ -85,7 +85,7 @@ export interface Rand {
 /** Makes one problem of a level: 1 is the plain skill, 2 bigger or mixed, 3 the hardest that still fits the grade. */
 export type Gen = (r: Rand, tier: Tier) => Problem;
 
-export interface Card { title: string; body: string; pic?: Pic; /** Shown as a tip; needs `because`. */ trick?: boolean; /** Why the tip works: its own card, right after the tip. */ because?: { body: string; pic?: Pic }; /** Which kind of problem to try right after; default is its own place in the list. */ gen?: number }
+export interface Card { title: string; body: string; pic?: Pic; /** A quicker way than the usual one, and only that; needs `because`. */ trick?: boolean; /** Set on the card that shows `because`. */ why?: boolean; /** Why the tip works: its own card, right after the tip. */ because?: { body: string; pic?: Pic }; /** Which kind of problem to try right after; default is its own place in the list. */ gen?: number }
 export type MathGame = 'bubbles' | 'runner' | 'memory' | 'rocket' | 'hands';
 export interface MathStation {
   id: string;

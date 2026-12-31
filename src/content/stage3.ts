@@ -212,7 +212,7 @@ function shop(): Station {
     ['hat', 'cái mũ', icon('top-hat'), 'Can I have a hat, please?'],
     ['T-shirt', 'áo phông', icon('t-shirt'), 'Can I have a T-shirt, please?'],
     ['scarf', 'khăn quàng cổ', icon('scarf'), 'Can I have a scarf, please?'],
-    ['coat', 'áo khóac', icon('coat'), 'Can I have a coat, please?'],
+    ['coat', 'áo khoác', icon('coat'), 'Can I have a coat, please?'],
   ]);
   return {
     id: 'shop', stage: 3, title: 'At the shop', titleVi: 'Đi mua đồ', icon: 'backpack',
@@ -236,7 +236,7 @@ function shop(): Station {
       L('It is two pounds.', 'Nó giá hai bảng Anh.'),
       L('How much are these shoes?', 'Đôi giày này bao nhiêu tiền ạ?'),
       L('Here is your blue scarf.', 'Khăn quàng màu xanh dương của em đây.'),
-      L('I would like a red coat, please.', 'Em muốn mua một cái áo khóac đỏ ạ.'),
+      L('I would like a red coat, please.', 'Em muốn mua một cái áo khoác đỏ ạ.'),
       L('Can I see that hat?', 'Cho em xem cái mũ kia được không ạ?'),
       L('Do you have a blue T-shirt?', 'Cô có cái áo phông màu xanh dương nào không ạ?'),
     ],
@@ -756,7 +756,7 @@ function plans(): Station {
   ]);
   return {
     id: 'plan', stage: 3, title: 'Holiday plans', titleVi: 'Kế hoạch đi chơi', icon: 'tent',
-    story: 'Kỳ nghỉ sắp đến mà cún con gặm rách mất tờ kế hoạch của cả đội! Bé giúp các bạn lên kế hoạch mới nhé!',
+    story: 'Kì nghỉ sắp đến mà cún con gặm rách mất tờ kế hoạch của cả đội! Bé giúp các bạn lên kế hoạch mới nhé!',
     rescued: 'Kế hoạch xong rồi! Cả đội cún lên đường đi chơi thôi!',
     words,
     phrases: [

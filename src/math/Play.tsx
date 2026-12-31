@@ -8,6 +8,7 @@ import { Track, middle } from '../games/PictureGames';
 import { Prompt } from '../games/Prompt';
 import { useAdvance } from '../games/useAdvance';
 import { useMood } from '../games/useRounds';
+import { isLittle } from '../lib/address';
 import { answerQuiz, firstTryCount, isRepeat, showHint, startQuiz } from '../lib/quiz';
 import { fx, say, type Say } from '../lib/sound';
 import type { PupId } from '../lib/store';
@@ -21,7 +22,7 @@ import { clip, speak } from './voice';
 export type Skin = 'plain' | 'bubbles' | 'runner' | 'rocket';
 const TINTS = ['#ff7fc0', '#59b8f2', '#ffd02e', '#7fd05c'];
 const value = (t: string) => Number(t.replace(/\u00a0/g, '').replace(',', '.'));
-const Face = ({ o }: { o: Opt }) => (o.pic ? <Pic p={o.pic} /> : <b className="mface" style={{ '--n': Math.max(2, (o.text ?? '').replace(/\d+\/\d+/g, '00').length) } as React.CSSProperties}><Mtext t={o.text ?? ''} /></b>);
+export const Face = ({ o }: { o: Opt }) => (o.pic ? <Pic p={o.pic} /> : <b className="mface" style={{ '--n': Math.max(2, (o.text ?? '').replace(/\d+\/\d+/g, '00').length) } as React.CSSProperties}><Mtext t={o.text ?? ''} /></b>);
 
 /** What is said when the answer is right: the finished sum, or a cheer when there is nothing to fill in. */
 const cheer = (p: Problem): Say[] => {
@@ -31,11 +32,11 @@ const cheer = (p: Problem): Say[] => {
 };
 
 /** Problems one after another. The skin decides how a choice is made; hands-on problems always bring their own tools. */
-export function Play({ problems, skin, intro, teach, type, pup, stage, onDone, onMood, onAnswer, single }: {
-  problems: Problem[]; skin: Skin; intro: string; teach: boolean; /** Number answers are typed. */ type: boolean; pup: PupId; stage: StageId; single?: boolean;
+export function Play({ problems, skin, intro, teach, type, pup, stage, onDone, onMood, onAnswer, single, coverHelp }: {
+  problems: Problem[]; skin: Skin; intro: string; teach: boolean; /** Number answers are typed. */ type: boolean; pup: PupId; stage: StageId; single?: boolean; /** In a test, a picture that only gives the answer to a written sum waits for a miss. */ coverHelp?: boolean;
   onDone: (firstTry: number) => void; onMood: (m: Mood) => void; /** First answer to each problem. */ onAnswer?: (index: number, ok: boolean) => void;
 }) {
-  const [quiz, setQuiz] = useState(() => startQuiz(problems.map((_, i) => String(i))));
+  const [quiz, setQuiz] = useState(() => startQuiz(problems.map((_, i) => String(i)), isLittle() ? 2 : undefined));
   const [turn, setTurn] = useState(0);
   const [wrong, setWrong] = useState<string[]>([]);
   const [won, setWon] = useState(false);
@@ -59,6 +60,7 @@ export function Play({ problems, skin, intro, teach, type, pup, stage, onDone, o
   }, [turn]);
 
   const missed = quiz.misses > 0;
+  const pic = p.pic && coverHelp && !missed && !won && ['groups', 'things', 'frame', 'blocks', 'line'].includes(p.pic.k) && / = \?$/.test(p.ask) && !/\p{L}{2}/u.test(p.ask) ? undefined : p.pic;
   const hint = showHint(quiz);
   const miss = useCallback(() => {
     fx.wrong(); mood('oops');
@@ -94,11 +96,11 @@ export function Play({ problems, skin, intro, teach, type, pup, stage, onDone, o
             style={{ background: `radial-gradient(circle at 32% 26%, #fff 0 9%, #ffffffc8 10% 46%, ${TINTS[i]}90 100%)`, animationDelay: `${-i * 0.9}s`, marginTop: i % 2 ? '4vh' : 0 }}><Face o={o} /></button>)}</div>
         ) : <div className={pictures ? 'cards mcards' : `answers manswers ${long ? '' : `short n${options.length} ${options.length === 4 && options.some((o) => (o.text ?? '').length > 8) ? 'roomy' : ''}`}`} key={turn}>{options.map((o) => <button key={o.id} data-opt={o.id} className={`${pictures ? 'card' : 'answer'} ${face(o.id)}`} onClick={(e) => pick(o.id, middle(e.currentTarget))}><Face o={o} /></button>)}</div>;
   return (
-    <div className={`game mplay ${pad ? 'padded' : ''} ${p.pic ? 'has-pic' : ''} skin-${skin} ${p.make ? `make-${p.make.k}` : ''}`} data-answer={p.answer} data-round={turn} data-kind={p.make?.k ?? (pad ? 'pad' : skin)} data-make={p.make ? JSON.stringify(p.make) : undefined} onClick={advance.skip}>
+    <div className={`game mplay ${pad ? 'padded' : ''} ${pic ? 'has-pic' : ''} ${showWhy ? 'why' : ''} skin-${skin} ${p.make ? `make-${p.make.k}` : ''}`} data-answer={p.answer} data-round={turn} data-kind={p.make?.k ?? (pad ? 'pad' : skin)} data-make={p.make ? JSON.stringify(p.make) : undefined} onClick={advance.skip}>
       <div className={`mask ${p.ask.length > 70 ? 'long' : p.ask.length < 18 ? 'short' : ''}`}><button className="listen" aria-label="Nghe lại" onClick={(e) => { e.stopPropagation(); void say(...ask); }}><Glyph i="speaker" /></button><p><Mtext t={p.ask} /></p></div>
       {!single && <Prompt count={[doneCount, quiz.total]} />}
       <div className="mbody">
-        {p.pic && <div className="mpicture"><Pic p={p.pic} /></div>}
+        {pic && <div className="mpicture"><Pic key={turn} p={pic} live={!won} /></div>}
         {skin === 'rocket' && !p.pic && <Rocket part={doneCount / quiz.total} fly={won && after.queue.length === 0} />}
         {tool}
       </div>
@@ -114,7 +116,7 @@ const Rocket = ({ part, fly }: { part: number; fly: boolean }) => (
 );
 
 /** Number pad for tablets; on a computer the keyboard works too. */
-function Pad({ answer, unit, won, hint, onTry }: { answer: string; unit?: string; won: boolean; hint: boolean; onTry: (t: string, at: { x: number; y: number }) => boolean }) {
+export function Pad({ answer, unit, won, hint, onTry }: { answer: string; unit?: string; won: boolean; hint: boolean; onTry: (t: string, at: { x: number; y: number }) => boolean }) {
   const [t, setT] = useState('');
   const [bad, setBad] = useState(false);
   const box = useRef<HTMLParagraphElement>(null);
@@ -141,7 +143,7 @@ function Pad({ answer, unit, won, hint, onTry }: { answer: string; unit?: string
     <div className="mpad" onClick={(e) => { if (!won) e.stopPropagation(); }}>
       <p ref={box} className={`mout ${bad ? 'shake' : ''} ${won ? 'ok' : ''}`}><b>{t || (hint ? <em>{answer}</em> : '\u00a0')}</b>{unit && <small>{unit}</small>}</p>
       <div className="mkeys">{['7', '8', '9', '4', '5', '6', '1', '2', '3', ...(comma ? [','] : []), '0'].map((k) => <button key={k} data-key={k} onClick={() => press(k)}>{k}</button>)}
-        <button data-key="back" className="back" aria-label="Xóa" onClick={() => press('back')}><Glyph i="back" /></button><button data-key="ok" className="ok" aria-label="Xong" onClick={() => press('ok')}><Glyph i="check" /></button></div>
+        <button data-key="back" className="back" aria-label="Xóa" onClick={() => press('back')}><Glyph i="erase" /></button><button data-key="ok" className="ok" aria-label="Xong" onClick={() => press('ok')}><Glyph i="check" /></button></div>
     </div>
   );
 }

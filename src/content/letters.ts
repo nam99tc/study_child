@@ -10,9 +10,9 @@ export function hello(): Station {
     ['goodbye', 'tạm biệt', icon('person-walking', 'waving-hand'), 'Goodbye, Ben!'],
     ['boy', 'bé trai', icon('boy'), 'Ben is a boy.'],
     ['girl', 'bé gái', icon('girl'), 'Anna is a girl.'],
-    ['friend', 'bạn bè', { k: 'drawn', name: 'two-friends' }, 'This is my friend.'],
+    ['friend', 'bạn', { k: 'drawn', name: 'two-friends' }, 'This is my friend.'],
     ['teacher', 'thầy cô giáo', icon('teacher'), 'This is my teacher.'],
-    ['name', 'tên', icon('name-badge'), "What's your name?"],
+    ['name', 'tên', icon('identification-card'), "What's your name?"],
     ['puppy', 'cún con', icon('dog'), 'This is my puppy.'],
   ]);
   return {

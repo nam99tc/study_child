@@ -27,6 +27,10 @@ export interface Profile {
   seen: Record<string, number>;
   /** Question id -> times asked in a final quiz, so new ones come first. */
   asked: Record<string, number>;
+  /** Quick-maths trick id -> most right answers in one round. */
+  records: Record<string, number>;
+  /** The pup base: bones paid for each thing, and where it stands in the yard, in percent. */
+  base: Base;
   /** Days with a finished daily mission, as YYYY-MM-DD. */
   days: string[];
   /** Opened chapter gifts, as "c<course>-<chapter>"; older ones as "stage-chapter". */
@@ -34,6 +38,8 @@ export interface Profile {
   /** Where the child stopped in an unfinished station. */
   resume: { id: string; at: number } | null;
 }
+export interface Base { paid: Record<string, number>; put: Record<string, [number, number]>; scene: 1 | 2 | 3 }
+export const emptyBase = (): Base => ({ paid: {}, put: {}, scene: 1 });
 export interface Data { version: 1; music: boolean; profiles: Profile[] }
 
 const sceneOf = (course: CourseId) => PLAN[course - 1].scene;
@@ -48,6 +54,14 @@ function counts(v: unknown, max: number): Record<string, number> | null {
   if (!isObject(v)) return null;
   const ok = Object.values(v).every((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= max);
   return ok ? (v as Record<string, number>) : null;
+}
+
+/** A damaged base is mended, never a reason to refuse the child's progress. */
+function parseBase(v: unknown): Base {
+  if (!isObject(v)) return emptyBase();
+  const inYard = (x: unknown): x is [number, number] => Array.isArray(x) && x.length === 2 && x.every((n) => Number.isInteger(n) && n >= 0 && n <= 100);
+  const put = isObject(v.put) ? Object.fromEntries(Object.entries(v.put).filter((e): e is [string, [number, number]] => inYard(e[1]))) : {};
+  return { paid: counts(v.paid, 999) ?? {}, put, scene: v.scene === 2 || v.scene === 3 ? v.scene : 1 };
 }
 
 /** Strict parse: null for anything that is not our data. */
@@ -74,7 +88,7 @@ export function parseData(raw: string): Data | null {
     const resume = isObject(r) && typeof r.id === 'string' && Number.isInteger(r.at) ? { id: r.id, at: r.at as number } : null;
     if (typeof p.id !== 'string' || typeof p.name !== 'string' || !stars || !weak || !plays || !seen) return null;
     if (!PUP_IDS.includes(p.pup as PupId) || ![1, 2, 3].includes(p.stage as number)) return null;
-    profiles.push({ id: p.id, name: p.name.slice(0, 14), pup: p.pup as PupId, course, maths, stage: sceneOf(course), stars, mem, tiers: counts(p.tiers ?? {}, 3) ?? {}, checks: counts(p.checks ?? {}, 100) ?? {}, plays, seen, asked, days: strings(p.days), gifts: strings(p.gifts), resume });
+    profiles.push({ id: p.id, name: p.name.slice(0, 14), pup: p.pup as PupId, course, maths, stage: sceneOf(course), stars, mem, tiers: counts(p.tiers ?? {}, 3) ?? {}, checks: counts(p.checks ?? {}, 100) ?? {}, plays, seen, asked, records: counts(p.records ?? {}, 999) ?? {}, base: parseBase(p.base), days: strings(p.days), gifts: strings(p.gifts), resume });
   }
   if (new Set(profiles.map((p) => p.id)).size !== profiles.length) return null;
   return { version: 1, music: v.music !== false, profiles };
@@ -97,7 +111,7 @@ export function save(storage: () => Storage, data: Data): boolean {
 
 export function addProfile(d: Data, p: Pick<Profile, 'name' | 'pup' | 'course'>, id: string): Data {
   if (d.profiles.length >= MAX_PROFILES) return d;
-  return { ...d, profiles: [...d.profiles, { ...p, maths: p.course, name: p.name.trim().slice(0, 14), id, stage: sceneOf(p.course), stars: {}, mem: {}, tiers: {}, checks: {}, plays: {}, seen: {}, asked: {}, days: [], gifts: [], resume: null }] };
+  return { ...d, profiles: [...d.profiles, { ...p, maths: p.course, name: p.name.trim().slice(0, 14), id, stage: sceneOf(p.course), stars: {}, mem: {}, tiers: {}, checks: {}, plays: {}, seen: {}, asked: {}, records: {}, base: emptyBase(), days: [], gifts: [], resume: null }] };
 }
 
 const change = (d: Data, id: string, f: (p: Profile) => Profile): Data =>
@@ -116,6 +130,14 @@ export const finishStation = (d: Data, id: string, station: string, stars: numbe
   }));
 export const setResume = (d: Data, id: string, resume: Profile['resume']) => change(d, id, (p) => ({ ...p, resume }));
 export const sawGame = (d: Data, id: string, game: string) => change(d, id, (p) => ({ ...p, seen: { ...p.seen, [game]: (p.seen[game] ?? 0) + 1 } }));
+export const setRecord = (d: Data, id: string, trick: string, n: number) => change(d, id, (p) => ({ ...p, records: { ...p.records, [trick]: Math.max(p.records[trick] ?? 0, n) } }));
+export const buy = (d: Data, id: string, item: string, price: number) => change(d, id, (p) => (item in p.base.paid ? p : { ...p, base: { ...p.base, paid: { ...p.base.paid, [item]: price } } }));
+/** Without a place the thing goes back on its shelf. */
+export const place = (d: Data, id: string, item: string, at?: [number, number]) => change(d, id, (p) => {
+  const { [item]: _, ...rest } = p.base.put;
+  return { ...p, base: { ...p.base, put: at ? { ...rest, [item]: at } : rest } };
+});
+export const setScene = (d: Data, id: string, scene: Base['scene']) => change(d, id, (p) => ({ ...p, base: { ...p.base, scene } }));
 export const stampDay = (d: Data, id: string, day: string) => change(d, id, (p) => (p.days.includes(day) ? p : { ...p, days: [...p.days, day] }));
 export const openGift = (d: Data, id: string, gift: string) => change(d, id, (p) => (p.gifts.includes(gift) ? p : { ...p, gifts: [...p.gifts, gift] }));
 

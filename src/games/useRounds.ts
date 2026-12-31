@@ -4,6 +4,7 @@ import type { Mood } from '../art/Pup';
 import { PRAISE } from '../content/speech';
 import type { StageId, Word } from '../content/types';
 import { wrongFor } from '../lib/options';
+import { isLittle } from '../lib/address';
 import { HINT_AFTER, shuffle } from '../lib/quiz';
 import { fx, say, type Say } from '../lib/sound';
 import { useAdvance } from './useAdvance';
@@ -69,11 +70,11 @@ export function useRounds({ words, intro, rounds = 5, choices, stage, teach, onD
       mood('oops');
       if (tried.current.length === 0) {
         onWord(word.id, false);
-        if (!again) setQueue((q) => [...q.slice(0, index + 3), { word, again: true, options: shuffle(options) }, ...q.slice(index + 3)]);
+        if (!again && !(isLittle() && queue.filter((x) => x.again).length > 1)) setQueue((q) => [...q.slice(0, index + 3), { word, again: true, options: shuffle(options) }, ...q.slice(index + 3)]);
       }
       tried.current = [...tried.current, id];
       setWrong(tried.current);
-      void say(['en', prompt]);
+      void say(['en', prompt], ...(stage === 1 && tried.current.length > 1 ? [['vi', word.vi] as const, ['en', prompt] as const] : []));
       return false;
     }
     busy.current = true;

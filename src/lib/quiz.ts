@@ -7,11 +7,13 @@ export interface QuizState {
   /** Questions already brought back once. */
   repeated: string[];
   total: number;
+  /** How many missed questions may come back; a child who misses a lot should not get twice the work. */
+  returns: number;
 }
 
 export const HINT_AFTER = 2;
 
-export const startQuiz = (ids: string[]): QuizState => ({ queue: [...ids], misses: 0, first: {}, repeated: [], total: ids.length });
+export const startQuiz = (ids: string[], returns = Infinity): QuizState => ({ returns, queue: [...ids], misses: 0, first: {}, repeated: [], total: ids.length });
 
 /** A missed question comes back once at the end, so nobody can get stuck in a loop. */
 export function answerQuiz(s: QuizState, correct: boolean): QuizState {
@@ -19,7 +21,7 @@ export function answerQuiz(s: QuizState, correct: boolean): QuizState {
   if (id === undefined) return s;
   const first = id in s.first ? s.first : { ...s.first, [id]: correct };
   if (!correct) return { ...s, first, misses: s.misses + 1 };
-  const back = s.misses > 0 && !s.repeated.includes(id);
+  const back = s.misses > 0 && !s.repeated.includes(id) && s.repeated.length < s.returns;
   return { ...s, first, misses: 0, queue: back ? [...rest, id] : rest, repeated: back ? [...s.repeated, id] : s.repeated };
 }
 

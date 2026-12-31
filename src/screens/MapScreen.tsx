@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Backdrop } from '../art/Backdrop';
+import { Boss } from '../art/Boss';
+import { PASS } from '../lib/lesson';
 import { burstCentre } from '../art/confetti';
 import { Pup } from '../art/Pup';
 import { Big, Glyph, Round, Stars } from '../art/Ui';
@@ -38,16 +40,17 @@ export interface MapCourse { id: CourseId; name: string; age: string; icon: stri
 /** What differs between subjects; the map itself is the same. */
 export interface Subject { key: 'en' | 'math'; name: string; icon: string; courses: MapCourse[]; course: CourseId; say: { map: string; courses: string }; final: (c: CourseId) => string; stars: number; stamped: boolean; days: number; due: (id: string) => boolean; strong: (id: string) => boolean }
 
-export function MapScreen({ profile, subject, music, onHome, onAlbum, onMusic, onOpen, onTest, onCourse, onMission, onPlayground }: {
+export function MapScreen({ profile, subject, music, onHome, onAlbum, onMusic, onOpen, onTest, onCourse, onMission, onPlayground, onSecrets, from }: {
+  /** The station or challenge just left, so the map opens where it is. */ from?: string;
   profile: Profile; subject: Subject; music: boolean; onHome: () => void; onAlbum: () => void; onMusic: () => void;
-  onOpen: (id: string) => void; onTest: (id: string) => void; onCourse: (c: CourseId) => void; onMission: () => void; onPlayground: () => void;
+  onOpen: (id: string) => void; onTest: (id: string) => void; onCourse: (c: CourseId) => void; onMission: () => void; onPlayground: () => void; /** The book of quick tricks; only maths has one. */ onSecrets?: () => void;
 }) {
   const course = subject.courses.find((c) => c.id === subject.course) ?? subject.courses[0];
   const chapters = course.chapters;
   const done = (n: number) => chapters[n].stations.every((s) => profile.stars[s.id]);
   // Come back to where the child was playing, else to the first unfinished chapter.
   const [chapter, setChapter] = useState(() => {
-    const last = chapters.findIndex((c) => c.stations.some((s) => s.id === profile.resume?.id));
+    const last = chapters.findIndex((c) => c.id === from || c.stations.some((s) => s.id === (from ?? profile.resume?.id)));
     return last >= 0 ? last : Math.max(0, chapters.findIndex((c, n) => !done(n) || !profile.gifts.includes(c.id)));
   });
   const [prize, setPrize] = useState(false);
@@ -60,9 +63,9 @@ export function MapScreen({ profile, subject, music, onHome, onAlbum, onMusic, o
   const { stamped } = subject;
   useEffect(() => {
     const who = profile.id + subject.key;
-    if (greeted !== who) { greeted = who; void say(['vi', subject.say.map, subject.key === 'math' ? 1.22 : 1]); }
+    if (greeted !== who) { greeted = who; void say(!stamped && subject.days > 0 ? ['vi', VI.back] : ['vi', subject.say.map, subject.key === 'math' ? 1.22 : 1]); }
     return hush;
-  }, [profile.id, subject.key, subject.say.map]);
+  }, [profile.id, subject.key, subject.say.map, stamped, subject.days]);
   const openGift = () => {
     if (!profile.gifts.includes(gift)) { fx.right(); onTest(gift); return; }
     fx.win();
@@ -93,21 +96,22 @@ export function MapScreen({ profile, subject, music, onHome, onAlbum, onMusic, o
             <button key={s.id} data-station={s.id} className={`node ${i === here ? 'here' : ''}`} style={{ left: `${pts[i][0]}%`, top: `${pts[i][1]}%` }}
               onClick={() => { fx.right(); onOpen(s.id); }}>
               <span className="disc"><Icon name={s.icon} />{(sleepy || medal) && <span className="badge"><Icon name={sleepy ? 'zzz' : 'sports-medal'} /></span>}</span>
-              <span className="plate"><b lang={s.en ? 'en' : undefined}>{s.title}</b><small>{s.sub}</small><span className="level"><Stars n={profile.stars[s.id] ?? 0} />{passed(profile, s.id) > 0 && <em>Cấp {Math.min(3, passed(profile, s.id) + 1)}</em>}</span></span>
+              <span className="plate"><b lang={s.en ? 'en' : undefined}>{s.title}</b><small>{sleepy ? 'Ôn lại cho nhớ' : s.sub}</small><span className="level"><Stars n={profile.stars[s.id] ?? 0} />{passed(profile, s.id) > 2 ? <Icon name="crown" className="crown" /> : passed(profile, s.id) > 0 && <em>Cấp {passed(profile, s.id) + 1}</em>}</span></span>
             </button>
           );
         })}
-        <button data-gift className={`node gift ${allDone ? 'open' : ''}`} aria-label="Hộp quà" style={{ left: `${pts[4][0]}%`, top: `${pts[4][1]}%` }} onClick={openGift}><span className="disc"><Icon name={profile.gifts.includes(gift) ? prizeIcon : 'wrapped-gift'} /></span></button>
+        <button data-gift className={`node gift ${allDone ? 'open' : ''}`} aria-label="Hộp quà" style={{ left: `${pts[4][0]}%`, top: `${pts[4][1]}%` }} onClick={openGift}><span className="disc"><Icon name={profile.gifts.includes(gift) ? prizeIcon : 'wrapped-gift'} /></span><Boss kind={chapter} mood={(profile.checks[gift] ?? 0) >= PASS ? 'friend' : 'idle'} /></button>
         {here >= 0 && <div className="map-pup" style={{ left: `${pts[here][0]}%`, top: `${pts[here][1]}%` }}><Pup pup={profile.pup} /></div>}
       </div>
       <footer className="extras">
         <button data-courses onClick={() => { fx.tap(); setPicking(true); void say(['vi', subject.say.courses]); }}><Icon name={course.icon} /><span><b>{subject.name} · {course.age}</b><small>Đổi lớp</small></span></button>
         <button data-mission className={stamped ? 'did' : 'due'} onClick={() => { fx.right(); onMission(); }}><Icon name={stamped ? 'paw-prints' : 'calendar'} /><span><b>Nhiệm vụ hôm nay</b><small>{stamped ? 'Đã xong, chơi lại được' : `${subject.days} dấu chân cún`}</small></span></button>
-        <button data-playground onClick={() => { fx.right(); onPlayground(); }}><Icon name="video-game" /><span><b>Sân chơi</b><small>Chọn trò bé thích</small></span></button>
+        {onSecrets && <button data-secrets className="secret" onClick={() => { fx.right(); onSecrets(); }}><Icon name="high-voltage" /><span><b>Bí kíp tính nhanh</b><small>Mẹo ra đáp án siêu tốc</small></span></button>}
+        <button data-playground onClick={() => { fx.right(); onPlayground(); }}><Icon name="video-game" /><span><b>Sân chơi</b><small>Chọn trò mình thích</small></span></button>
       </footer>
       {prize && (
         <div className="prize" onClick={() => setPrize(false)}>
-          <div className="bubble-box centre"><Icon name={prizeIcon} className="prize-icon" /><h1>{prizeName}</h1><p>{VI.gift}</p><Pup pup={profile.pup} mood="happy" className="learn-pup" /><Big kind="white" onClick={() => onTest(gift)}>Thử thách lại</Big></div>
+          <div className="bubble-box centre"><Icon name={prizeIcon} className="prize-icon" /><h1>{prizeName}</h1><p>{VI.gift}</p><Pup pup={profile.pup} mood="happy" className="learn-pup" /><Big kind="white" onClick={() => onTest(gift)}>Gặp lại trùm</Big></div>
         </div>
       )}
       {picking && (

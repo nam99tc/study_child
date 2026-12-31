@@ -5,6 +5,8 @@ import { challengeFor, drawQuiz, finalFor, gamesFor, gapQ, gapWords, hearQ, lett
 import { clash, wrongFor } from './options';
 import { dayNumber, dueIds, remember } from './memory';
 import * as S from './store';
+import { ALL_ITEMS, balance, earned, owns } from '../base/items';
+import icons from '../art/icons.json';
 import { GAP, PUP_X, jump, startRunner, stepRunner } from './runner';
 
 describe('quiz', () => {
@@ -212,5 +214,32 @@ describe('runner', () => {
     const xs = state.items.map((i) => i.x).sort((a, b) => a - b);
     expect(xs[1] - xs[0]).toBe(GAP);
     expect(xs[0]).toBeGreaterThan(680);
+  });
+});
+
+describe('pup base', () => {
+  const old = JSON.stringify({ version: 1, music: true, profiles: [{ id: '1', name: 'An', pup: 'bim', stage: 1, stars: { colours: 3, farm: 2 }, days: ['2026-01-01', 'm2026-01-01'], checks: { 'c1-0': 80, 'm1-1': 70, 'c1-final': 90 } }] });
+  it('gives children from older versions bones for what they did, and keeps their stars', () => {
+    const p = S.parseData(old)!.profiles[0];
+    expect(p.stars).toEqual({ colours: 3, farm: 2 });
+    expect(earned(p)).toBe(3 + 2 + 2 * 2 + 5);
+  });
+  it('never charges twice, never touches stars, and survives a round trip', () => {
+    let d = S.parseData(old)!;
+    d = S.buy(S.buy(d, '1', 'kite', 4), '1', 'kite', 4);
+    d = S.place(d, '1', 'kite', [40, 60]);
+    const p = S.parseData(JSON.stringify(d))!.profiles[0];
+    expect([balance(p), p.stars.colours, p.base.put.kite]).toEqual([10, 3, [40, 60]]);
+    expect(S.place(d, '1', 'kite').profiles[0].base.put).toEqual({});
+  });
+  it('mends a damaged base without losing the child', () => {
+    const broken = JSON.parse(old); broken.profiles[0].base = { paid: { kite: 'x' }, put: { kite: [1, 900], bone: [5, 5] }, scene: 9 };
+    expect(S.parseData(JSON.stringify(broken))!.profiles[0].base).toEqual({ paid: {}, put: { bone: [5, 5] }, scene: 1 });
+  });
+  it('has a picture and its own id for every thing, and bosses come home once beaten', () => {
+    expect(new Set(ALL_ITEMS.map((i) => i.id)).size).toBe(ALL_ITEMS.length);
+    for (const i of ALL_ITEMS) if ('icon' in i) expect(icons).toHaveProperty(i.icon);
+    const p = S.parseData(old)!.profiles[0];
+    expect(ALL_ITEMS.filter((i) => i.k === 'boss' && owns(p, i)).map((i) => i.id)).toEqual(['boss-0']);
   });
 });

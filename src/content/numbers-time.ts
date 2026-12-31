@@ -126,7 +126,7 @@ export function days(): Station {
       L("Let's play on Saturday!", 'Thứ Bảy mình cùng chơi nhé!'),
       L('I can swim on Tuesday.', 'Thứ Ba tớ đi bơi được.'),
       L('Can you play on Sunday?', 'Chủ nhật bạn chơi được không?'),
-      L("I'm wearing my coat today.", 'Hôm nay tớ mặc áo khóac.'),
+      L("I'm wearing my coat today.", 'Hôm nay tớ mặc áo khoác.'),
     ],
     replies: [
       reply('What day is it today?', "It's Tuesday.", "I'm seven.", 'Yes, it is.'),

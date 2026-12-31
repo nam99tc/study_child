@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Backdrop } from '../art/Backdrop';
+import { balance } from '../base/items';
 import { PUPS, Pup } from '../art/Pup';
 import { Big, Glyph, Round } from '../art/Ui';
 import { Icon } from '../art/WordArt';
@@ -17,7 +18,7 @@ export const mathStars = total(MATH_STATIONS);
 const starTotal = (stars: Record<string, number>) => englishStars(stars) + mathStars(stars);
 
 /** Which subject today; more can join later. */
-export function Subjects({ profile, onBack, onPick }: { profile: Profile; onBack: () => void; onPick: (s: 'en' | 'math') => void }) {
+export function Subjects({ profile, onBack, onPick, onBase }: { profile: Profile; onBack: () => void; onBase: () => void; onPick: (s: 'en' | 'math') => void }) {
   useEffect(() => { void say(['vi', MV.subject]); return hush; }, []);
   const card = (id: 'en' | 'math', name: string, icons: string[], age: string, stars: number) => (
     <button className={`subject ${id}`} data-subject={id} onClick={() => { fx.right(); onPick(id); }}><span>{icons.map((i) => <Icon key={i} name={i} />)}</span><b>{name}</b><small>{age} · <Glyph i="star" /> {stars}</small></button>
@@ -27,6 +28,7 @@ export function Subjects({ profile, onBack, onPick }: { profile: Profile; onBack
       <header className="bar"><Round i="back" label="Đổi bạn" onClick={onBack} /></header>
       <p className="tag">{MV.subject}</p>
       <div className="subjects">{card('en', 'Tiếng Anh', ['input-latin-uppercase', 'open-book'], courseOf(profile.course).age, englishStars(profile.stars))}<Pup pup={profile.pup} mood="happy" />{card('math', 'Toán', ['input-numbers', 'abacus'], mathCourse(profile.maths).age, mathStars(profile.stars))}</div>
+      <button className="to-base" data-base onClick={() => { fx.right(); onBase(); }}><Icon name="house-with-garden" /><span><b>Căn cứ của {profile.name}</b><small>Đổi khúc xương lấy đồ trang trí</small></span><em><Icon name="bone" />{balance(profile)}</em></button>
     </main>
   );
 }

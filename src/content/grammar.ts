@@ -59,7 +59,7 @@ const CARDS: Record<string, Card[]> = {
     ['The car fast.', 'The car is fast.', 'Thiếu is.'], ['The elephant is big.', 'The elephant big.', 'The elephant are big.'])],
   wearing: [
     G("I'm wearing…", "Muốn nói mình đang mặc, đội hay đi gì, mình dùng [I'm wearing]. Phải có đủ cả [am] và đuôi [-ing]. Muốn hỏi, dùng [Are you wearing]. Trả lời là [Yes, I am] hoặc [No, I'm not].",
-      [L("I'm wearing a hat.", 'Tớ đang đội mũ.'), L("I'm not wearing a coat.", 'Lúc này tớ không mặc áo khóac.'), L('Are you wearing a scarf?', 'Bạn có đang quàng khăn không?'), L("No, I'm not.", 'Không.')],
+      [L("I'm wearing a hat.", 'Tớ đang đội mũ.'), L("I'm not wearing a coat.", 'Lúc này tớ không mặc áo khoác.'), L('Are you wearing a scarf?', 'Bạn có đang quàng khăn không?'), L("No, I'm not.", 'Không.')],
       ['I wearing jeans.', "I'm wearing jeans.", 'Thiếu am.'], ["I'm wearing boots.", 'I wearing boots.', "I'm wear boots."]),
     G('Mũ đỏ là red hat', 'Tiếng Việt nói mũ đỏ. Tiếng Anh nói ngược lại, từ chỉ màu đứng trước, thành [red hat]. Các từ [big], [small], [new] cũng đứng trước tên đồ vật như vậy.',
       [L("I'm wearing a red hat.", 'Tớ đang đội một chiếc mũ đỏ.'), L("It's a red pencil.", 'Nó là một cái bút chì màu đỏ.'), L('This is my new bike.', 'Đây là chiếc xe đạp mới của tớ.')],

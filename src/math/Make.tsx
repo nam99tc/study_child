@@ -2,10 +2,11 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { At } from '../art/Icon';
 import { Glyph } from '../art/Ui';
 import { middle } from '../games/PictureGames';
-import { fx } from '../lib/sound';
+import { fx, say } from '../lib/sound';
 import { f, rand } from './kit';
 import { ClockFace, Mtext, Note } from './Pic';
 import type { Make as MakeData } from './types';
+import { speak } from './voice';
 
 type Props<K extends MakeData['k']> = { m: Extract<MakeData, { k: K }>; won: boolean; help: boolean; onRight: (at: { x: number; y: number }) => void; onMiss: () => void };
 
@@ -34,13 +35,15 @@ function Collect({ m, won, help, onRight, onMiss }: Props<'collect'>) {
   const [on, setOn] = useState<number[]>([]);
   const sum = on.reduce((s, i) => s + m.pieces[i].v, 0);
   const money = m.unit === 'money';
+  // One by one things are counted aloud; other pieces keep their sum for the child to work out.
+  const ones = !money && m.pieces.every((p) => p.v === 1);
   return (
     <div className="mcollect">
       <div className={`mpool ${money ? 'money' : ''}`}>{m.pieces.map((p, i) => (
-        <button key={i} data-piece={p.v} data-on={on.includes(i) || undefined} className={on.includes(i) ? 'on' : ''} disabled={won} onClick={() => { fx.pop(); setOn(on.includes(i) ? on.filter((x) => x !== i) : [...on, i]); }}>
+        <button key={i} data-piece={p.v} data-on={on.includes(i) || undefined} className={on.includes(i) ? 'on' : ''} disabled={won} onClick={() => { const next = on.includes(i) ? on.filter((x) => x !== i) : [...on, i]; fx.pop(); setOn(next); if (ones && next.length) void say(...speak(String(next.length))); }}>
           <svg viewBox={money ? '0 0 100 50' : '0 0 32 32'}>{money ? <Note v={p.v} /> : <At name={p.icon!} x={0} y={0} size={32} />}</svg></button>
       ))}</div>
-      <div className="row"><p className="mcount">{money || help || won ? f(sum) + (money ? ' đồng' : '') : 'Chạm để chọn'}</p><Done disabled={!on.length || won} onClick={(el) => { if (sum === m.target) onRight(middle(el)); else onMiss(); }} /></div>
+      <div className="row"><p className="mcount">{money || help || won || (ones && sum > 0) ? f(sum) + (money ? ' đồng' : '') : 'Chạm để chọn'}</p><Done disabled={!on.length || won} onClick={(el) => { if (sum === m.target) onRight(middle(el)); else onMiss(); }} /></div>
     </div>
   );
 }

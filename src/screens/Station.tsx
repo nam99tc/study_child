@@ -1,5 +1,6 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Backdrop } from '../art/Backdrop';
+import { LEVEL_BONES, earned } from '../base/items';
 import { burst, burstCentre } from '../art/confetti';
 import { Pup, type Mood } from '../art/Pup';
 import { Big, Glyph, Round, Stars } from '../art/Ui';
@@ -11,13 +12,18 @@ import { BuildOrPlay } from '../games/BuildOrPlay';
 import { middle } from '../games/PictureGames';
 import { Quiz } from '../games/Quiz';
 import { useAdvance } from '../games/useAdvance';
+import { isLittle } from '../lib/address';
 import { drawQuiz, missionFor, pickGames, warmupFor } from '../lib/lesson';
 import { needsSentence, wrongFor } from '../lib/options';
 import { HINT_AFTER, shuffle, starsFor } from '../lib/quiz';
 import { fx, hush, preload, say, type Say } from '../lib/sound';
-import { PUP_IDS, tierOf, type Profile } from '../lib/store';
+import { PUP_IDS, passed, tierOf, type Profile } from '../lib/store';
 
-type Phase = { k: 'story' | 'warmup' | 'learn' | 'reading' | 'quiz' | 'win' } | { k: 'game'; id: GameId };
+/** On a first visit the new words come in two halves with a game after each, then the sentences. */
+type Part = 'first' | 'rest' | 'talk';
+const LISTEN: GameId[] = ['bubbles', 'basket', 'runner'];
+const firstHalf = (s: StationData) => s.words.slice(0, Math.ceil(s.words.length / 2));
+type Phase = { k: 'story' | 'warmup' | 'reading' | 'quiz' | 'win' } | { k: 'learn'; part?: Part } | { k: 'game'; id: GameId };
 export interface Hooks { onExit: () => void; onWord: (id: string, ok: boolean) => void; onSeen: (game: string) => void }
 
 export const talkerOf = (p: Profile) => PUP_IDS[(PUP_IDS.indexOf(p.pup) + 1) % PUP_IDS.length];
@@ -26,24 +32,39 @@ export const talkerOf = (p: Profile) => PUP_IDS[(PUP_IDS.indexOf(p.pup) + 1) % P
 export function linesOf(s: StationData): Say[] {
   const en = [...s.words.flatMap((w) => [w.en, w.sentence]), ...s.phrases.map((p) => p.en), ...(s.train ?? []).map((l) => l.en), ...(s.reading?.text ?? []), ...s.grammar.flatMap((g) => [...g.examples.map((l) => l.en), g.mistake?.right]),
     ...[...s.quiz, ...(s.replies ?? []), ...(s.reading?.questions ?? [])].flatMap((q) => [q.say, q.after])].filter((x): x is string => !!x);
-  return [['vi', s.story], ...s.grammar.map((g): Say => ['vi', g.body]), ...en.map((t): Say => ['en', t]), ['vi', s.rescued]];
+  return [['vi', s.story], ...s.grammar.map((g): Say => ['vi', g.body]), ...en.map((t): Say => ['en', t]), ...(s.stage === 1 ? [...s.words, ...s.phrases].map((x): Say => ['vi', x.vi]) : []), ['vi', s.rescued]];
 }
 
+/** Bones the child had when the visit began. */
+const BonesBefore = createContext(0);
+
 /** Frame shared by stations, the daily mission and the playground: progress bar, way out, cheering pup. */
-export function Frame({ stage, at, total, icon, mood, profile, phase, helper, onExit, children }: {
-  stage: 1 | 2 | 3; at: number; total: number; icon: string; mood: Mood; profile: Profile; phase: string; helper: boolean; onExit: () => void; children: ReactNode;
+export function Frame({ stage, at, total, icon, mood, profile, phase, helper, onExit, top, children }: {
+  stage: 1 | 2 | 3; at: number; total: number; icon: string; mood: Mood; profile: Profile; phase: string; helper: boolean; onExit: () => void; /** Stands in for the progress bar. */ top?: ReactNode; children: ReactNode;
 }) {
   const part = `${(at / Math.max(1, total)) * 100}%`;
+  const [bones] = useState(() => earned(profile));
   useEffect(() => hush, []);
+  const [idle, setIdle] = useState(false);
+  // A little one who stops for a while hears the question again and sees where the voice comes from.
+  useEffect(() => {
+    if (!isLittle()) return;
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    const again = () => { if (!document.hidden) document.querySelector<HTMLElement>('.game .listen, .learn[data-answer] .round.blue')?.click(); };
+    const rest = () => { timers.forEach(clearTimeout); setIdle(false); timers = [setTimeout(again, 15_000), setTimeout(() => { again(); setIdle(true); }, 32_000)]; };
+    rest();
+    window.addEventListener('pointerdown', rest); window.addEventListener('keydown', rest);
+    return () => { timers.forEach(clearTimeout); window.removeEventListener('pointerdown', rest); window.removeEventListener('keydown', rest); };
+  }, [phase]);
   return (
-    <main className={`screen station stage-${stage}`} data-phase={phase}>
+    <main className={`screen station stage-${stage} ${idle ? 'idle' : ''}`} data-phase={phase}>
       <Backdrop stage={stage} />
       <header className="bar">
         <Round i="back" label="Về bản đồ" onClick={onExit} />
-        <div className="progress" role="progressbar" aria-valuenow={at} aria-valuemax={total}><i style={{ width: part }} /><span style={{ left: part }}><Icon name="bone" /></span></div>
+        {top ?? <div className="progress" role="progressbar" aria-valuenow={at} aria-valuemax={total}><i style={{ width: part }} /><span style={{ left: part }}><Icon name="bone" /></span></div>}
         <Icon name={icon} className="bar-icon" />
       </header>
-      {children}
+      <BonesBefore.Provider value={bones}>{children}</BonesBefore.Provider>
       {helper && <Pup pup={profile.pup} mood={mood} className="helper" />}
     </main>
   );
@@ -58,7 +79,10 @@ export function Station({ station, profile, onExit, onWord, onSeen, onFinish, on
   const prepare = (tier: Tier, resume = 0) => {
     const plays = profile.plays[station.id] ?? 0;
     const warm = warmupFor(profile, station.id);
-    const phases: Phase[] = [{ k: 'story' }, { k: 'warmup' }, { k: 'learn' }, ...pickGames(station, plays, tier).map((id): Phase => ({ k: 'game', id })), ...(station.reading ? [{ k: 'reading' } as const] : []), { k: 'quiz' }, { k: 'win' }];
+    const games = pickGames(station, plays, tier).map((id): Phase & { k: 'game' } => ({ k: 'game', id }));
+    const split = plays === 0 && tier === 1 && LISTEN.includes(games[0].id) && firstHalf(station).length >= 4;
+    const middle: Phase[] = split ? [{ k: 'learn', part: 'first' }, games[0], { k: 'learn', part: 'rest' }, games[1], { k: 'learn', part: 'talk' }, ...games.slice(2)] : [{ k: 'learn' }, ...games];
+    const phases: Phase[] = [{ k: 'story' }, { k: 'warmup' }, ...middle, ...(station.reading ? [{ k: 'reading' } as const] : []), { k: 'quiz' }, { k: 'win' }];
     return { plays, warm, phases, tier, quiz: drawQuiz(station, profile, tier), seen: profile.seen, resume };
   };
   const [visit, setVisit] = useState(() => prepare(tierOf(profile, station.id), profile.resume?.id === station.id ? profile.resume.at : 0));
@@ -75,6 +99,8 @@ export function Station({ station, profile, onExit, onWord, onSeen, onFinish, on
   useEffect(() => { if (phase.k === 'game' || phase.k === 'warmup') onSeen(id); 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at]);
+  const before = phases[at - 1];
+  const early = before?.k === 'learn' && before.part === 'first';
   const teach = (visit.seen[id] ?? 0) < 2;
   const shared = { stage: station.stage, teach, onWord, onMood: setMood };
   return (
@@ -82,8 +108,8 @@ export function Station({ station, profile, onExit, onWord, onSeen, onFinish, on
       helper={phase.k === 'quiz' || phase.k === 'warmup' || (phase.k === 'game' && !quiet.includes(phase.id))}>
       {phase.k === 'story' && <Story station={station} profile={profile} level={visit.tier} onLevel={(t) => setVisit(prepare(t))} resume={visit.resume > 1 ? () => goTo(Math.min(visit.resume, phases.length - 2)) : undefined} onNext={next} />}
       {phase.k === 'warmup' && <Quiz {...shared} questions={warm} intro={VI.warmup} onDone={next} />}
-      {phase.k === 'learn' && <Learn key={String(tips)} station={station} profile={profile} only={visit.plays === 0 && visit.tier === 1 ? undefined : tips ? 'grammar' : 'book'} onGrammar={() => setTips(true)} onNext={next} onWord={onWord} onMood={setMood} />}
-      {phase.k === 'game' && <BuildOrPlay key={phase.id} id={phase.id} station={station} pup={profile.pup} talker={talkerOf(profile)} {...shared} onDone={next} />}
+      {phase.k === 'learn' && <Learn key={`${at}${tips}`} part={phase.part} station={station} profile={profile} only={visit.plays === 0 && visit.tier === 1 ? undefined : tips ? 'grammar' : 'book'} onGrammar={() => setTips(true)} onNext={next} onWord={onWord} onMood={setMood} />}
+      {phase.k === 'game' && <BuildOrPlay key={phase.id} id={phase.id} station={early ? { ...station, words: firstHalf(station) } : station} pup={profile.pup} talker={talkerOf(profile)} {...shared} onDone={next} />}
       {phase.k === 'reading' && <ReadingTask reading={station.reading!} shared={shared} onDone={next} />}
       {phase.k === 'quiz' && <Quiz {...shared} teach questions={visit.quiz} intro={VI.quiz} onDone={(first) => {
         const n = starsFor(first, visit.quiz.length);
@@ -113,9 +139,9 @@ function ReadingTask({ reading, shared, onDone }: { reading: Reading; shared: { 
 }
 
 /** Every level is open: the app suggests one, the child decides. */
-export const Levels = ({ at, onPick }: { at: Tier; onPick: (t: Tier) => void }) => (
+export const Levels = ({ at, won, onPick }: { at: Tier; /** Highest level passed; the harder ones not yet passed bring bones. */ won: number; onPick: (t: Tier) => void }) => (
   <div className="levels" role="group" aria-label="Chọn cấp độ">{([[1, 'Dễ'], [2, 'Vừa'], [3, 'Khó']] as const).map(([t, name]) => (
-    <button key={t} data-level={t} className={t === at ? 'on' : ''} aria-pressed={t === at} onClick={() => { fx.tap(); if (t !== at) onPick(t); }}><span>{Array.from({ length: t }, (_, i) => <Glyph key={i} i="star" />)}</span>{name}</button>
+    <button key={t} data-level={t} className={t === at ? 'on' : ''} aria-pressed={t === at} onClick={() => { fx.tap(); if (t !== at) onPick(t); }}><span>{Array.from({ length: t }, (_, i) => <Glyph key={i} i="star" />)}</span>{name}{t <= won ? <small className="did"><Glyph i="check" /> Đã qua</small> : t > 1 && <small><Icon name="bone" />+{LEVEL_BONES}</small>}</button>
   ))}</div>
 );
 
@@ -127,7 +153,7 @@ function Story({ station, profile, level, onLevel, resume, onNext }: { station: 
       <div className="bubble-box">
         <h1 lang="en">{station.title}</h1>
         <p>{station.story}</p>
-        <Levels at={level} onPick={onLevel} />
+        <Levels at={level} won={passed(profile, station.id)} onPick={onLevel} />
         <div className="row">
           <Round i="speaker" label="Nghe lại" kind="blue" onClick={() => void say(['vi', station.story])} />
           <Big onClick={resume ?? onNext}>{resume ? 'Học tiếp' : 'Đi thôi!'} <Glyph i="next" /></Big>
@@ -141,13 +167,15 @@ function Story({ station, profile, level, onLevel, resume, onNext }: { station: 
 type Step = { k: 'word'; w: Word } | { k: 'check'; w: Word; options: Word[] } | { k: 'phrase'; en: string; vi: string } | { k: 'grammar'; g: GrammarStep } | { k: 'try'; q: Question };
 
 /** New words in small bites: meet two, find one of them, and so on; then the grammar, one idea and one question at a time. */
-function Learn({ station, profile, only, onGrammar, onNext, onWord, onMood }: {
-  station: StationData; profile: Profile; only?: 'grammar' | 'book'; onGrammar: () => void; onNext: () => void; onWord: Hooks['onWord']; onMood: (m: Mood) => void;
+function Learn({ station, profile, only, part, onGrammar, onNext, onWord, onMood }: {
+  station: StationData; profile: Profile; part?: Part; only?: 'grammar' | 'book'; onGrammar: () => void; onNext: () => void; onWord: Hooks['onWord']; onMood: (m: Mood) => void;
 }) {
   const steps = useMemo(() => {
     const out: Step[] = [];
     if (!only) {
+      const half = firstHalf(station).length;
       station.words.forEach((w, i) => {
+        if (part && (i < half ? 'first' : 'rest') !== part) return;
         out.push({ k: 'word', w });
         if (i % 2 === 1) {
           const target = station.words[i - Math.floor(Math.random() * 2)];
@@ -155,14 +183,14 @@ function Learn({ station, profile, only, onGrammar, onNext, onWord, onMood }: {
           if (wrong.length) out.push({ k: 'check', w: target, options: shuffle([target, ...wrong]) });
         }
       });
-      station.phrases.forEach((p) => out.push({ k: 'phrase', ...p }));
+      if (!part || part === 'talk') station.phrases.forEach((p) => out.push({ k: 'phrase', ...p }));
     }
-    for (const g of station.grammar) {
+    if (!part || part === 'talk') for (const g of station.grammar) {
       out.push({ k: 'grammar', g });
       if (g.check) out.push({ k: 'try', q: { ...g.check, options: shuffle(g.check.options) } });
     }
     return out;
-  }, [station, only]);
+  }, [station, only, part]);
   const [i, setI] = useState(0);
   const [wrong, setWrong] = useState<string[]>([]);
   const [won, setWon] = useState(false);
@@ -172,7 +200,7 @@ function Learn({ station, profile, only, onGrammar, onNext, onWord, onMood }: {
     if (i === steps.length - 1) onNext(); else setI(i + 1);
   }, [i, steps.length, onNext, onMood]);
   const advance = useAdvance(go);
-  const lines = linesFor(step);
+  const lines = linesFor(step, station.stage === 1);
   useEffect(() => {
     if (only !== 'book') void say(...(i === 0 ? [['vi', only ? VI.grammar : VI.learn] as const] : []), ...lines);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,11 +239,11 @@ function Learn({ station, profile, only, onGrammar, onNext, onWord, onMood }: {
   );
 }
 
-function linesFor(step: Step): Say[] {
+function linesFor(step: Step, spokenMeaning: boolean): Say[] {
   switch (step.k) {
-    case 'word': return [['en', step.w.en], ['en', step.w.sentence]];
+    case 'word': return [['en', step.w.en], ...(spokenMeaning ? [['vi', step.w.vi] as const, ['en', step.w.en] as const] : []), ['en', step.w.sentence]];
     case 'check': return [['en', needsSentence(step.w) ? step.w.sentence : step.w.en]];
-    case 'phrase': return [['en', step.en]];
+    case 'phrase': return [['en', step.en], ...(spokenMeaning ? [['vi', step.vi] as const, ['en', step.en] as const] : [])];
     case 'grammar': return [['vi', step.g.body], ...step.g.examples.map((e): Say => ['en', e.en])];
     case 'try': return [['vi', step.q.ask ?? VI.gap]];
   }
@@ -244,7 +272,7 @@ function WordBook({ station, onGrammar, onNext }: { station: StationData; onGram
   );
 }
 
-export function Win({ profile, stars, text, sticker, lines, onExit }: { profile: Profile; stars?: number; text: string; sticker: string; lines: Say[]; onExit: () => void }) {
+export function Win({ profile, stars, text, sticker, lines, onExit, guest, more }: { profile: Profile; more?: ReactNode; /** Joins the cheering pups, like a boss who became a friend. */ guest?: ReactNode; stars?: number; text: string; sticker: string; lines: Say[]; onExit: () => void }) {
   const pups = useRef(shuffle(PUP_IDS.filter((p) => p !== profile.pup)).slice(0, 4)).current;
   useEffect(() => {
     fx.win();
@@ -254,13 +282,16 @@ export function Win({ profile, stars, text, sticker, lines, onExit }: { profile:
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // A second go for the same stars brings no bones.
+  const bones = earned(profile) - useContext(BonesBefore);
   return (
     <section className="win">
-      <div className="win-pups">{[pups[0], pups[1], profile.pup, pups[2], pups[3]].map((p) => <Pup key={p} pup={p} mood="happy" className={p === profile.pup ? 'me' : ''} />)}</div>
+      <div className="win-pups">{[pups[0], pups[1], profile.pup, pups[2], pups[3]].map((p) => <Pup key={p} pup={p} mood="happy" className={p === profile.pup ? 'me' : ''} />)}{guest}</div>
       <div className="bubble-box centre">
         {stars !== undefined && <Stars n={stars} />}
         <p>{text}</p>
-        <div className="row"><div className="sticker fresh"><Icon name={sticker} /></div><Big onClick={onExit}>Về bản đồ <Glyph i="next" /></Big></div>
+        {more}
+        <div className="row"><div className="sticker fresh"><Icon name={sticker} /></div>{bones > 0 && <span className="won-bones"><Icon name="bone" />+{bones}</span>}<Big onClick={onExit}>Về bản đồ <Glyph i="next" /></Big></div>
       </div>
     </section>
   );

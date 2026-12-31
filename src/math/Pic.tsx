@@ -1,6 +1,8 @@
-import { Fragment, memo, type ReactNode } from 'react';
+import { Fragment, memo, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { At } from '../art/Icon';
+import { fx, say } from '../lib/sound';
 import { f } from './kit';
+import { speak } from './voice';
 import type { Cell, Fig, Pic as PicData, Shape } from './types';
 
 const INK = '#33264d';
@@ -45,7 +47,7 @@ function FigArt({ fig }: { fig: Fig }) {
   const xs = all.map((p) => p[0]); const ys = all.map((p) => p[1]);
   // The page shrinks tall figures, so their labels start out bigger.
   const s = fig.size ?? Math.min(32, Math.max(18, (Math.max(...ys) - Math.min(...ys)) * 0.17));
-  const pad = Math.max(30, s * 1.7, ...[...sides, ...lines.map((l) => l.text ?? '')].map((t) => 14 + t.length * s * 0.6), ...names.map((t) => s * (0.6 + t.length * 0.4)));
+  const pad = Math.max(30, s * 1.7, ...[...sides, ...lines.map((l) => l.text ?? '')].map((t) => Math.max(14, 9 + s * 0.5) + t.length * s * 0.6), ...names.map((t) => s * (0.6 + t.length * 0.4)));
   const tall = Math.max(30, s * 2.1);
   const [x0, y0] = [Math.min(...xs) - pad, Math.min(...ys) - tall];
   const [w, h] = [Math.max(Math.max(...xs) - x0, (fig.wide ?? 0) + pad) + pad, Math.max(...ys) - y0 + tall];
@@ -114,7 +116,15 @@ function Line({ p }: { p: Extract<PicData, { k: 'line' }> }) {
   );
 }
 
-function Things({ p }: { p: Extract<PicData, { k: 'things' }> }) {
+/** Touch each thing to count it aloud. */
+function Things({ p, live }: { p: Extract<PicData, { k: 'things' }>; live?: boolean }) {
+  const [met, setMet] = useState<number[]>([]);
+  useEffect(() => setMet([]), [p]);
+  const touch = (e: MouseEvent, i: number) => {
+    e.stopPropagation();
+    if (met.includes(i)) return;
+    fx.pop(); setMet([...met, i]); void say(...speak(String(met.length + 1)));
+  };
   const all = p.sets.flatMap((s, i) => Array.from({ length: s.n }, () => ({ icon: s.icon, set: i })));
   const per = p.perRow ?? 5; const s = 48; const gap = p.sets.length > 1 ? 26 : 0;
   // Two sets stand next to each other, so a child can see "and"; each keeps rows of its own.
@@ -125,7 +135,7 @@ function Things({ p }: { p: Extract<PicData, { k: 'things' }> }) {
   return (
     <Svg w={w + 8} h={h + 8}><g transform="translate(4 4)">
       {p.sets.length > 1 && cols.map((c, i) => <rect key={i} x={left[i] - 3} y={-3} width={c * s + 6} height={h + 6} rx="12" fill={i ? '#fff1d6' : '#e9f3ff'} />)}
-      {all.map((t, i) => { k = seen[t.set]++; const x = left[t.set] + (k % per) * s; const y = Math.floor(k / per) * s; const off = i >= all.length - (p.gone ?? 0); return <g key={i} opacity={off ? 0.55 : 1}><At name={t.icon} x={x + 3} y={y + 3} size={s - 6} />{off && <path d={`M${x + 7} ${y + 7}l${s - 14} ${s - 14}M${x + s - 7} ${y + 7}l${14 - s} ${s - 14}`} stroke="#ef3e4a" strokeWidth="5" strokeLinecap="round" />}</g>; })}
+      {all.map((t, i) => { k = seen[t.set]++; const x = left[t.set] + (k % per) * s; const y = Math.floor(k / per) * s; const off = i >= all.length - (p.gone ?? 0); return <g key={i} opacity={off ? 0.55 : 1} data-thing-n={live && !off ? i : undefined} className={live && !off ? `count ${met.includes(i) ? 'met' : ''}` : undefined} onClick={live && !off ? (e) => touch(e, i) : undefined}>{live && !off && <rect x={x} y={y} width={s} height={s} fill="transparent" />}<At name={t.icon} x={x + 3} y={y + 3} size={s - 6} />{off && <path d={`M${x + 7} ${y + 7}l${s - 14} ${s - 14}M${x + s - 7} ${y + 7}l${14 - s} ${s - 14}`} stroke="#ef3e4a" strokeWidth="5" strokeLinecap="round" />}{live && met.includes(i) && <><circle cx={x + s - 12} cy={y + 12} r="12" fill="#ff6b2c" stroke="#fff" strokeWidth="2" /><T x={x + s - 12} y={y + 13} s={17} c="#fff">{met.indexOf(i) + 1}</T></>}</g>; })}
     </g></Svg>
   );
 }
@@ -225,7 +235,7 @@ function Draw({ p }: { p: PicData }): ReactNode {
     case 'two': return <div className={p.stack ? 'mtwo mstack' : 'mtwo'}><div><Draw p={p.a} />{p.la && <b>{p.la}</b>}</div><div><Draw p={p.b} />{p.lb && <b>{p.lb}</b>}</div></div>;
   }
 }
-export const Pic = memo(function Pic({ p }: { p: PicData }) { return <Draw p={p} />; });
+export const Pic = memo(function Pic({ p, live }: { p: PicData; /** The things in it can be touched and counted. */ live?: boolean }) { return p.k === 'things' ? <Things p={p} live={live} /> : <Draw p={p} />; });
 
 /** Text with stacked fractions and a box for the unknown. */
 export function Mtext({ t }: { t: string }) {
