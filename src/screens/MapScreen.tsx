@@ -63,7 +63,7 @@ export function MapScreen({ profile, subject, music, onHome, onAlbum, onMusic, o
   const { stamped } = subject;
   useEffect(() => {
     const who = profile.id + subject.key;
-    if (greeted !== who) { greeted = who; void say(!stamped && subject.days > 0 ? ['vi', VI.back] : ['vi', subject.say.map, subject.key === 'math' ? 1.22 : 1]); }
+    if (greeted !== who) { greeted = who; void say(!stamped && subject.days > 0 ? ['vi', VI.back] : ['vi', subject.say.map]); }
     return hush;
   }, [profile.id, subject.key, subject.say.map, stamped, subject.days]);
   const openGift = () => {

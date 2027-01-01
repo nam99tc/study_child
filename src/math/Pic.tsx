@@ -240,7 +240,9 @@ export const Pic = memo(function Pic({ p, live }: { p: PicData; /** The things i
 /** Text with stacked fractions and a box for the unknown. */
 export function Mtext({ t }: { t: string }) {
   // Sums and numbers with their unit stay on one line; a lone "l" looks like the digit 1.
-  const parts = litres(t).replace(/ ([+−×:=<>]) /g, '\u00a0$1\u00a0').replace(/(\d) (?=[\p{Ll}°])/gu, '$1\u00a0').split(/(\d+\/\d+|\?)/);
+  // A long one may go on in the next line, always in front of a sign.
+  const wide = (t.match(/ [+−×:=<>] /g)?.length ?? 0) > 3;
+  const parts = litres(t).replace(/ ([+−×:=<>]) /g, wide ? ' $1\u00a0' : '\u00a0$1\u00a0').replace(/(\d) (?=[\p{Ll}°])/gu, '$1\u00a0').split(/(\d+\/\d+|\?)/);
   return <>{parts.map((s, i) => {
     const [before, after] = [(parts[i - 1] || parts[i - 2])?.slice(-1), (parts[i + 1] || parts[i + 2])?.[0]];
     if (s === '?' && (!before || ' \u00a0('.includes(before)) && (!after || ' \u00a0)'.includes(after))) return <span key={i} className="mbox">?</span>;

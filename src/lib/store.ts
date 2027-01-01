@@ -1,5 +1,6 @@
 import { PLAN } from '../content/courses';
 import type { CourseId, StageId, Tier } from '../content/types';
+import { parseThcs, type Thcs } from '../thcs/state';
 import { dayNumber, parseMem, remember, type Mem } from './memory';
 
 export type PupId = 'bim' | 'mo' | 'tia' | 'dau' | 'bo' | 'cam';
@@ -37,6 +38,8 @@ export interface Profile {
   gifts: string[];
   /** Where the child stopped in an unfinished station. */
   resume: { id: string; at: number } | null;
+  /** Classes 6 to 9; a profile that has it opens there. */
+  thcs?: Thcs;
 }
 export interface Base { paid: Record<string, number>; put: Record<string, [number, number]>; scene: 1 | 2 | 3 }
 export const emptyBase = (): Base => ({ paid: {}, put: {}, scene: 1 });
@@ -84,11 +87,12 @@ export function parseData(raw: string): Data | null {
     const plays = counts(p.plays ?? {}, 99999);
     const seen = counts(p.seen ?? {}, 99999);
     const asked = counts(p.asked ?? {}, 99999) ?? {};
+    const thcs = parseThcs(p.thcs);
     const r = p.resume;
     const resume = isObject(r) && typeof r.id === 'string' && Number.isInteger(r.at) ? { id: r.id, at: r.at as number } : null;
     if (typeof p.id !== 'string' || typeof p.name !== 'string' || !stars || !weak || !plays || !seen) return null;
     if (!PUP_IDS.includes(p.pup as PupId) || ![1, 2, 3].includes(p.stage as number)) return null;
-    profiles.push({ id: p.id, name: p.name.slice(0, 14), pup: p.pup as PupId, course, maths, stage: sceneOf(course), stars, mem, tiers: counts(p.tiers ?? {}, 3) ?? {}, checks: counts(p.checks ?? {}, 100) ?? {}, plays, seen, asked, records: counts(p.records ?? {}, 999) ?? {}, base: parseBase(p.base), days: strings(p.days), gifts: strings(p.gifts), resume });
+    profiles.push({ id: p.id, name: p.name.slice(0, 14), pup: p.pup as PupId, course, maths, stage: sceneOf(course), stars, mem, tiers: counts(p.tiers ?? {}, 3) ?? {}, checks: counts(p.checks ?? {}, 100) ?? {}, plays, seen, asked, records: counts(p.records ?? {}, 999) ?? {}, base: parseBase(p.base), days: strings(p.days), gifts: strings(p.gifts), resume, ...(thcs ? { thcs } : {}) });
   }
   if (new Set(profiles.map((p) => p.id)).size !== profiles.length) return null;
   return { version: 1, music: v.music !== false, profiles };
@@ -109,7 +113,7 @@ export function save(storage: () => Storage, data: Data): boolean {
   try { storage().setItem(KEY, JSON.stringify(data)); return true; } catch { return false; }
 }
 
-export function addProfile(d: Data, p: Pick<Profile, 'name' | 'pup' | 'course'>, id: string): Data {
+export function addProfile(d: Data, p: Pick<Profile, 'name' | 'pup' | 'course' | 'thcs'>, id: string): Data {
   if (d.profiles.length >= MAX_PROFILES) return d;
   return { ...d, profiles: [...d.profiles, { ...p, maths: p.course, name: p.name.trim().slice(0, 14), id, stage: sceneOf(p.course), stars: {}, mem: {}, tiers: {}, checks: {}, plays: {}, seen: {}, asked: {}, records: {}, base: emptyBase(), days: [], gifts: [], resume: null }] };
 }
@@ -157,3 +161,5 @@ export const tierOf = (p: Profile, station: string) => Math.min(3, passed(p, sta
 /** The map lets children enter any station; the daily mission and free play draw only from these, the ones they have reached. */
 export const isOpen = (p: Profile, chapter: { id: string }[], index: number) =>
   index === 0 || (p.stars[chapter[index].id] ?? 0) > 0 || (p.stars[chapter[index - 1].id] ?? 0) > 0;
+
+export const setThcs = (d: Data, id: string, f: (t: Thcs | undefined) => Thcs | undefined) => change(d, id, (p) => { const { thcs, ...rest } = p; const next = f(thcs); return next ? { ...rest, thcs: next } : rest; });

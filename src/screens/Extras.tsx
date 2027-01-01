@@ -1,4 +1,5 @@
 import { Fragment, useRef, useState } from 'react';
+import type { Thcs } from '../thcs/state';
 import { Backdrop } from '../art/Backdrop';
 import { Big, Glyph, Round } from '../art/Ui';
 import { Icon, WordArt } from '../art/WordArt';
@@ -48,6 +49,16 @@ function Progress({ p }: { p: Profile }) {
   );
 }
 
+const SUBJECT = { T: 'Toán', L: 'Vật lí', H: 'Hóa học', S: 'Sinh học', A: 'Tiếng Anh', K: 'Khoa học tự nhiên' } as Record<string, string>;
+function OlderProgress({ name, t }: { name: string; t: Thcs }) {
+  const rows = ['T', 'L', 'H', 'S', 'A'].map((s) => { const l = Object.entries(t.tally).filter(([id]) => id[0] === s); return { s, kinds: l.length, right: l.reduce((n, [, x]) => n + x[0], 0), all: l.reduce((n, [, x]) => n + x[1], 0), wrong: t.wrong.filter((w) => w.ref[0][0] === s).length }; }).filter((r) => r.all);
+  return (
+    <section><h2>{name} · Lớp {t.grade}</h2>
+      {rows.length ? <ul className="list">{rows.map((r) => <li key={r.s}><b>{SUBJECT[r.s]}</b><span>Đã làm {r.all} câu, {r.kinds} dạng bài</span><span>Đúng ngay {Math.round((100 * r.right) / r.all)}%{r.wrong ? ` · ${r.wrong} câu trong sổ câu sai` : ''}</span></li>)}</ul> : <p>Chưa làm bài nào.</p>}
+      {t.exams.length > 0 && <><h3>Thi thử gần đây</h3><ul className="list">{t.exams.slice(-5).reverse().map((e, i) => <li key={i}><b>{SUBJECT[e.on[0]]} {e.on[1]}</b><span>{e.right}/{e.total} câu đúng</span></li>)}</ul></>}
+    </section>
+  );
+}
 function MathProgress({ p }: { p: Profile }) {
   const course = mathCourse(p.maths);
   const percent = (id: string) => (p.checks[id] === undefined ? 'chưa làm' : `${p.checks[id]}%`);
@@ -91,7 +102,7 @@ export function Parents({ data, onBack, onRemove, onCourse, onMaths, onImport }:
               : <button className="plain" onClick={() => setAsking(p.id)}>Xóa</button>}
           </li>))}</ul>
       </section>
-      {data.profiles.map((p) => <Fragment key={p.id}><Progress p={p} /><MathProgress p={p} /></Fragment>)}
+      {data.profiles.map((p) => <Fragment key={p.id}>{p.thcs && <OlderProgress name={p.name} t={p.thcs} />}{(!p.thcs || Object.keys(p.stars).length > 0) && <><Progress p={p} /><MathProgress p={p} /></>}</Fragment>)}
       <section><h2>Chuyển sang máy khác</h2>
         <p>Tiến độ chỉ nằm trên máy này. Lưu ra file rồi mở file đó ở máy kia.</p>
         <div className="row"><Big onClick={exportFile} disabled={!data.profiles.length}>Lưu ra file</Big><Big kind="white" onClick={() => file.current?.click()}>Mở file</Big></div>

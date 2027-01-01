@@ -65,7 +65,7 @@ async function play(mine: typeof list) {
       await page.waitForSelector('.slip'); await look('slip');
       const clock = async () => page.locator('.sprint-left').textContent(); const before = await clock(); await page.waitForTimeout(1300); if (before !== await clock()) problems.add(`${id}: clock runs during the explanation`);
       await hit('.slip .big');
-      for (let i = 0; i < 7; i++) { await answer((await page.locator('.sprint').getAttribute('data-answer'))!); await page.waitForTimeout(40); }
+      for (let i = 0; i < 7; i++) { await page.waitForTimeout(420); await answer((await page.locator('.sprint').getAttribute('data-answer'))!); await page.waitForTimeout(40); }
       if (s.course === 1 || process.env.WAIT) { await page.waitForSelector('.over', { timeout: 70_000 }); await look('end'); const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('puppy-english')!).profiles[0].records); if (saved[s.id] !== 7) problems.add(`${id}: saved ${JSON.stringify(saved)}`); }
       else if ((await page.locator('.sprint-score').textContent()) !== '7') problems.add(`${id}: score ${await page.locator('.sprint-score').textContent()}`);
     } catch (e) { problems.add(`${id}: ${(e as Error).message.split('\n')[0]}`); await page.screenshot({ path: `${SHOTS}/STUCK-${id}.png` }); }

@@ -1,6 +1,6 @@
 {
   "name": "puppy-english",
-  "version": "2.5.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@fontsource/baloo-2": "^6.0.1",
+    "katex": "^0.19.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

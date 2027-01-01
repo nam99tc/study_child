@@ -9,6 +9,7 @@ import { MATH_STATIONS, mathCourse } from '../math/courses';
 import { MV } from '../math/text';
 import { VI } from '../content/speech';
 import type { CourseId } from '../content/types';
+import { newThcs, type Thcs } from '../thcs/state';
 import { fx, hush, say } from '../lib/sound';
 import { MAX_PROFILES, PUP_IDS, type Data, type Profile, type PupId } from '../lib/store';
 
@@ -18,14 +19,14 @@ export const mathStars = total(MATH_STATIONS);
 const starTotal = (stars: Record<string, number>) => englishStars(stars) + mathStars(stars);
 
 /** Which subject today; more can join later. */
-export function Subjects({ profile, onBack, onPick, onBase }: { profile: Profile; onBack: () => void; onBase: () => void; onPick: (s: 'en' | 'math') => void }) {
+export function Subjects({ profile, onBack, onPick, onBase, onOlder }: { profile: Profile; onBack: () => void; onBase: () => void; /** Classes 6 to 9, for those close to it. */ onOlder?: () => void; onPick: (s: 'en' | 'math') => void }) {
   useEffect(() => { void say(['vi', MV.subject]); return hush; }, []);
   const card = (id: 'en' | 'math', name: string, icons: string[], age: string, stars: number) => (
     <button className={`subject ${id}`} data-subject={id} onClick={() => { fx.right(); onPick(id); }}><span>{icons.map((i) => <Icon key={i} name={i} />)}</span><b>{name}</b><small>{age} · <Glyph i="star" /> {stars}</small></button>
   );
   return (
     <main className="screen newkid"><Backdrop stage={1} />
-      <header className="bar"><Round i="back" label="Đổi bạn" onClick={onBack} /></header>
+      <header className="bar"><Round i="back" label="Đổi bạn" onClick={onBack} />{onOlder && <button className="older" data-older onClick={onOlder}>Lớp 6–9 <Glyph i="next" /></button>}</header>
       <p className="tag">{MV.subject}</p>
       <div className="subjects">{card('en', 'Tiếng Anh', ['input-latin-uppercase', 'open-book'], courseOf(profile.course).age, englishStars(profile.stars))}<Pup pup={profile.pup} mood="happy" />{card('math', 'Toán', ['input-numbers', 'abacus'], mathCourse(profile.maths).age, mathStars(profile.stars))}</div>
       <button className="to-base" data-base onClick={() => { fx.right(); onBase(); }}><Icon name="house-with-garden" /><span><b>Căn cứ của {profile.name}</b><small>Đổi khúc xương lấy đồ trang trí</small></span><em><Icon name="bone" />{balance(profile)}</em></button>
@@ -55,7 +56,7 @@ export function Home({ data, onPlay, onNew, onParents, onMusic }: {
           <div className="kids">
             {data.profiles.map((p) => (
               <button key={p.id} className="kid" data-kid={p.name} onClick={() => { fx.tap(); onPlay(p.id); }}>
-                <Pup pup={p.pup} /><b>{p.name}</b><small><Glyph i="star" /> {starTotal(p.stars)}</small>
+                <Pup pup={p.pup} /><b>{p.name}</b><small>{p.thcs ? `Lớp ${p.thcs.grade}` : <><Glyph i="star" /> {starTotal(p.stars)}</>}</small>
               </button>
             ))}
             {data.profiles.length < MAX_PROFILES && <button className="kid add" onClick={() => { fx.tap(); onNew(); }}><Glyph i="plus" /><b>Thêm bạn</b></button>}
@@ -82,7 +83,7 @@ function HoldGear({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export function NewKid({ onBack, onCreate }: { onBack: () => void; onCreate: (p: { name: string; pup: PupId; course: CourseId }) => void }) {
+export function NewKid({ onBack, onCreate }: { onBack: () => void; onCreate: (p: { name: string; pup: PupId; course: CourseId; thcs?: Thcs }) => void }) {
   const [pup, setPup] = useState<PupId | null>(null);
   const [name, setName] = useState('');
   useEffect(() => { void say(['vi', pup ? VI.pickStage : VI.pickPup]); }, [pup]);
@@ -106,6 +107,7 @@ export function NewKid({ onBack, onCreate }: { onBack: () => void; onCreate: (p:
               </button>
             ))}
           </div>
+          <div className="olders">{([6, 7, 8, 9] as const).map((g) => <button key={g} data-grade={g} onClick={() => { fx.right(); onCreate({ name: name.trim() || PUPS[pup].name, pup, course: 6, thcs: newThcs(g) }); }}>Lớp {g}</button>)}</div>
         </>
       )}
     </main>

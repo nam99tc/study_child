@@ -20,12 +20,12 @@ import { Pic, Mtext } from './Pic';
 import { GAME_INTRO, Match, Play } from './Play';
 import { MV, YES } from './text';
 import type { Card, MathGame, MathStation as Data, Problem } from './types';
-import { NUMBER_CLIPS, clip, speak } from './voice';
+import { COUNTING, clip, speak } from './voice';
 
 export interface MathHooks { onExit: () => void; /** A skill was tested: remembered or not. */ onSkill: (id: string, ok: boolean) => void; onSeen: (game: string) => void }
 type Phase = { k: 'story' | 'warmup' | 'learn' | 'quiz' | 'win' } | { k: 'game'; id: MathGame };
 const linesOf = (list: Problem[]): Say[] => list.flatMap((p) => [...speak(p.ask), ...speak(p.why)]);
-const numbers = (stage: StageId): Say[] => NUMBER_CLIPS.slice(0, stage === 1 ? 21 : undefined).map((t) => ['vi', t]);
+const numbers = (stage: StageId): Say[] => COUNTING.slice(0, stage === 1 ? 21 : undefined).map((t) => ['vi', t]);
 
 export function MathStation({ station, stage, profile, onExit, onSkill, onSeen, onFinish, onReach }: MathHooks & {
   station: Data; stage: StageId; profile: Profile; onFinish: (stars: number, tier: Tier) => void; onReach: (at: number) => void;

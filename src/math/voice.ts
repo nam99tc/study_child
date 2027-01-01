@@ -11,26 +11,34 @@ const under100 = (n: number): string => {
   const unit = u === 0 ? '' : u === 5 ? ' lăm' : u === 1 && t > 1 ? ' mốt' : u === 4 && t > 1 ? ' tư' : ` ${DIGIT[u]}`;
   return `${t === 1 ? 'mười' : `${DIGIT[t]} mươi`}${unit}`;
 };
-/** 0 to 999 as at most two clips; inside a bigger number the hundreds are always said. */
-function group(n: number, inside: boolean): string[] {
+/** 0 to 999 in one breath; inside a bigger number the hundreds are always said. */
+function group(n: number, inside: boolean): string {
   const [h, rest] = [Math.floor(n / 100), n % 100];
-  if (!h && !inside) return [under100(rest)];
-  return [`${DIGIT[h]} trăm`, ...(rest ? [rest < 10 ? `linh ${DIGIT[rest]}` : under100(rest)] : [])];
+  if (!h && !inside) return under100(rest);
+  return `${DIGIT[h]} trăm${rest ? ` ${rest < 10 ? `linh ${DIGIT[rest]}` : under100(rest)}` : ''}`;
 }
 export function sayWhole(n: number): string[] {
   const parts = [[Math.floor(n / 1e9), 'tỉ'], [Math.floor(n / 1e6) % 1000, 'triệu'], [Math.floor(n / 1000) % 1000, 'nghìn'], [n % 1000, '']] as const;
   const out: string[] = [];
-  for (const [v, name] of parts) if (v || (name === '' && !out.length)) out.push(...group(v, out.length > 0), ...(name ? [name] : []));
+  for (const [v, name] of parts) if (v || (name === '' && !out.length)) {
+    const said = group(v, out.length > 0);
+    if (name === 'nghìn' && v <= 100 && !out.length) out.push(`${said} nghìn`); else out.push(said, ...(name ? [name] : []));
+  }
   return out;
 }
+/** Short decimals are one clip. */
+const oneBreath = (whole: number, digits: number) => whole <= (digits === 1 ? 20 : 3);
 export function sayNumber(text: string): string[] {
   const [whole, part] = text.replace(/\u00a0/g, '').split(',');
   if (!part) return sayWhole(Number(whole));
   const zeros = part.match(/^0*/)![0].length;
   const rest = Number(part);
-  return [...sayWhole(Number(whole)), 'phẩy', ...Array<string>(rest ? zeros : part.length).fill('không'), ...(rest ? sayWhole(rest) : [])];
+  const tail = [...Array<string>(rest ? zeros : part.length).fill('không'), ...(rest ? sayWhole(rest) : [])];
+  const w = Number(whole);
+  if (part.length < 3 && oneBreath(w, part.length)) return [`${group(w, false)} phẩy ${tail.join(' ')}`];
+  return [...sayWhole(Number(whole)), ...(part.length < 3 ? [`phẩy ${tail.join(' ')}`] : ['phẩy', ...tail])];
 }
-const denominator = (d: string) => (d === '4' ? ['phần tư'] : ['phần', ...sayNumber(d)]);
+const denominator = (d: string) => (d === '4' ? ['phần tư'] : Number(d) <= 100 ? [`phần ${group(Number(d), false)}`] : ['phần', ...sayNumber(d)]);
 
 const UNITS: [RegExp, string][] = [
   [/km\/h/g, 'ki-lô-mét trên giờ'], [/m\/s/g, 'mét trên giây'],
@@ -48,15 +56,35 @@ const edge = (c: string | undefined, also: string) => c === undefined || c === '
 /** "thứ 4" and "tháng 4" are said "tư", "thứ 1" is "thứ nhất". */
 const ordinal = (before: string, n: string) => (n === '4' && /(^|\s)(thứ|tháng) $/i.test(before) ? ['tư'] : n === '1' && /(^|\s)thứ $/i.test(before) ? ['nhất'] : sayNumber(n));
 
-/** The clips for a text, in order. No look-behind here: iPads before iPadOS 16.4 can not read it. */
-export function clips(text: string): string[] {
-  const out: string[] = [];
+const JOINED = ['cộng', 'trừ', 'nhân', 'chia', 'bằng'];
+const SMALL = new Set(Array.from({ length: 101 }, (_, n) => group(n, false)));
+/** Small sums are one clip each: "sáu nhân bảy". */
+const TINY = Array.from({ length: 21 }, (_, n) => under100(n));
+const SUMS = new Set(TINY.flatMap((a) => JOINED.slice(0, 4).flatMap((s) => TINY.map((b) => `${a} ${s} ${b}`))));
+/** How long the voice rests at a stop, in seconds. */
+const rest = (marks: string) => (/[.?!]/.test(marks) ? 0.34 : /[:;]/.test(marks) ? 0.24 : /[,–]/.test(marks) ? 0.15 : 0);
+export interface Clip { t: string; /** Rest after it, in seconds. */ gap: number }
+
+/** The clips for a text, in order, with the rests between them. No look-behind here: iPads before iPadOS 16.4 can not read it. */
+export function phrase(text: string): Clip[] {
+  const out: Clip[] = [];
+  const pause = (marks: string) => { const last = out[out.length - 1]; if (last) last.gap = Math.max(last.gap, rest(marks)); };
+  const put = (...list: string[]) => {
+    for (const t of list) {
+      const last = out[out.length - 1];
+      if (last && !last.gap && JOINED.includes(last.t) && SMALL.has(t)) {
+        last.t += ` ${t}`; const before = out[out.length - 2];
+        if (before && !before.gap && SUMS.has(`${before.t} ${last.t}`)) { before.t += ` ${last.t}`; before.gap = last.gap; out.pop(); }
+      } else out.push({ t, gap: 0 });
+    }
+  };
   const words = (t: string) => {
     let s = ` ${t}`;
     for (const [re, to] of UNITS) s = s.replace(re, to);
-    for (const part of s.match(/[^.?!:;]+[.?!:;]*/g) ?? []) {
+    for (const part of s.match(/[^.?!:;]+[.?!:;]*|[.?!:;]+/g) ?? []) {
       const clean = part.trim().replace(/^[\s.,;:!?–"“”]+/, '').replace(/[\s,;:–"“”]+$/, '');
-      if (/[\p{L}]/u.test(clean)) out.push(clean);
+      if (!/[\p{L}]/u.test(clean)) { pause(part); continue; }
+      pause(/^[^\p{L}]*/u.exec(part)![0]); put(clean); pause(/[^\p{L}]*$/u.exec(part)![0]);
     }
   };
   let at = 0;
@@ -71,19 +99,24 @@ export function clips(text: string): string[] {
     }
     words(text.slice(at, m.index));
     at = end;
-    if (m[1]) out.push(...sayNumber(m[1]), 'và', ...sayNumber(m[2]), ...denominator(m[3]));
-    else if (m[4]) out.push(...sayNumber(m[4]), ...denominator(m[5]));
-    else if (m[6]) out.push(...ordinal(text.slice(0, m.index), m[6]));
-    else if (m[7]) out.push(...(/^ [\p{L}°%]/u.test(text.slice(end)) ? ['bằng', 'mấy'] : ['bằng bao nhiêu?']));
-    else if (m[8] === ':' && /tỉ lệ (bản đồ )?(là )?1 $/i.test(text.slice(0, m.index))) out.push('trên');
-    else out.push(m[8] === '?' ? 'mấy' : SIGN[m[8]]);
+    if (m[1]) put(...sayNumber(m[1]), 'và', ...sayNumber(m[2]), ...denominator(m[3]));
+    else if (m[4]) put(...sayNumber(m[4]), ...denominator(m[5]));
+    else if (m[6]) put(...ordinal(text.slice(0, m.index), m[6]));
+    else if (m[7]) put(...(/^ [\p{L}°%]/u.test(text.slice(end)) ? ['bằng', 'mấy'] : ['bằng bao nhiêu?']));
+    else if (m[8] === ':' && /tỉ lệ (bản đồ )?(là )?1 $/i.test(text.slice(0, m.index))) put('trên');
+    else put(m[8] === '?' ? 'mấy' : SIGN[m[8]]);
   }
   words(text.slice(at));
   return out;
 }
-/** The recorded voice drags, single words most of all; this brings maths lines to a natural pace. */
-const pace = (text: string) => { const n = text.split(' ').length; return n === 1 ? 1.5 : n < 4 ? 1.4 : n < 8 ? 1.28 : 1.22; };
-export const clip = (text: string): Say => ['vi', text, pace(text)];
-export const speak = (text: string): Say[] => clips(text).map(clip);
+export const clips = (text: string): string[] => phrase(text).map((c) => c.t);
+/** Recorded at the right pace already; the last clip of a text rests like the end of a sentence. */
+export const clip = (text: string): Say => ['vi', text, 1, 0.34];
+export const speak = (text: string): Say[] => phrase(text).map((c, i, all) => ['vi', c.t, 1, i === all.length - 1 ? Math.max(c.gap, 0.34) : c.gap]);
 /** Clips that any made-up number may need. */
-export const NUMBER_CLIPS = [...Array.from({ length: 100 }, (_, n) => under100(n)), ...DIGIT.map((d) => `${d} trăm`), ...DIGIT.slice(1).map((d) => `linh ${d}`), 'nghìn', 'triệu', 'tỉ', 'phẩy', 'phần', 'phần tư', 'và', ...Object.values(SIGN), 'bằng bao nhiêu?', 'mấy', 'tư', 'nhất', 'trên'];
+const TAILS = [1, 2].map((d) => Array.from({ length: 10 ** d }, (_, n) => String(n).padStart(d, '0')));
+export const NUMBER_CLIPS = [...new Set([...SUMS, ...TAILS.flatMap((list, i) => Array.from({ length: 21 }, (_, w) => w).filter((w) => oneBreath(w, i + 1)).flatMap((w) => list.flatMap((d) => sayNumber(`${w},${d}`)))), ...Array.from({ length: 1000 }, (_, n) => group(n, false)), ...Array.from({ length: 100 }, (_, n) => group(n, true)), ...Array.from({ length: 100 }, (_, n) => `${group(n + 1, false)} nghìn`), ...JOINED.flatMap((s) => [...SMALL].map((n) => `${s} ${n}`)),
+  ...Array.from({ length: 10 }, (_, n) => [`phẩy ${DIGIT[n]}`, `phẩy không ${DIGIT[n]}`]).flat(), ...Array.from({ length: 90 }, (_, n) => `phẩy ${under100(n + 10)}`), ...[...SMALL].map((n) => `phần ${n}`), 'phần tư',
+  'nghìn', 'triệu', 'tỉ', 'phẩy', 'phần', 'và', ...Object.values(SIGN), 'bằng bao nhiêu?', 'mấy', 'tư', 'nhất', 'trên'])];
+/** The few a young child counts with, kept at hand from the start. */
+export const COUNTING = Array.from({ length: 101 }, (_, n) => group(n, false));

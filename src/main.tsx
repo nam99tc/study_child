@@ -1,7 +1,7 @@
 import '@fontsource/baloo-2/500.css';
 import '@fontsource/baloo-2/700.css';
 import '@fontsource/baloo-2/800.css';
-import { useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Base } from './base/Base';
 import { createRoot } from 'react-dom/client';
 import { COURSES, stationById } from './content/stations';
@@ -9,6 +9,8 @@ import { VI, PRAISE } from './content/speech';
 import { challengeFor, dayKey, dueIn, finalFor, remembered, upgrade } from './lib/lesson';
 import { preload, setMusic, wakeAudio, type Say } from './lib/sound';
 import { speakTo } from './lib/address';
+import { fitPhone } from './lib/fit';
+import { newThcs, type Thcs } from './thcs/state';
 import * as store from './lib/store';
 import { Album, Parents, Review } from './screens/Extras';
 import { MATH_VIEWS, mathCourse, mathStation } from './math/courses';
@@ -24,7 +26,16 @@ import { Mission, Station } from './screens/Station';
 import { Test } from './screens/Test';
 import './style.css';
 
-type View = { k: 'home' | 'new' | 'parents' } | { k: 'subjects' | 'album' | 'secrets' | 'base'; kid: string } | { k: 'map' | 'mission' | 'playground'; kid: string; on: 'en' | 'math'; from?: string } | { k: 'station'; kid: string; id: string } | { k: 'test'; kid: string; id: string };
+/** Classes 6 to 9 are a part of their own, fetched only by those who use it. */
+const ThcsApp = lazy(() => import('./thcs/App'));
+/** After an update an open page may ask for a file that is gone; loading the page again finds the new one. */
+class Retry extends Component<{ children: ReactNode }, { bad: boolean }> {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  render() { return this.state.bad ? <main className="screen newkid"><p className="tag">Chưa mở được trang này.</p><button className="big" onClick={() => location.reload()}>Tải lại</button></main> : this.props.children; }
+}
+
+type View = { k: 'home' | 'new' | 'parents' } | { k: 'subjects' | 'album' | 'secrets' | 'base' | 'thcs'; kid: string } | { k: 'map' | 'mission' | 'playground'; kid: string; on: 'en' | 'math'; from?: string } | { k: 'station'; kid: string; id: string } | { k: 'test'; kid: string; id: string };
 const storage = () => window.localStorage;
 /** Math ids start with "m" and a class number; everything else is English. */
 const isMath = (id: string) => /^m\d/.test(id);
@@ -39,16 +50,19 @@ function App() {
   const [view, setView] = useState<View>({ k: 'home' });
   const [saved, setSaved] = useState(true);
   useEffect(() => { setSaved(store.save(storage, data)); }, [data]);
-  useEffect(() => setMusic(data.music), [data.music]);
   useEffect(() => {
     window.addEventListener('pointerdown', wakeAudio);
     return () => window.removeEventListener('pointerdown', wakeAudio);
   }, []);
   const toggleMusic = () => setData((d) => ({ ...d, music: !d.music }));
   const kid = 'kid' in view ? data.profiles.find((p) => p.id === view.kid) : undefined;
+  const older = view.k === 'thcs';
+  const kidId = kid?.id;
+  const changeThcs = useCallback((f: (t: Thcs) => Thcs) => { if (kidId) setData((d) => store.setThcs(d, kidId, (t) => f(t ?? newThcs()))); }, [kidId]);
+  useEffect(() => setMusic(data.music && !older), [data.music, older]);
   const age = kid ? Math.max(kid.course, kid.maths) : 0;
   speakTo(age);
-  useEffect(() => { void preload([...Object.values(VI).map((t): Say => ['vi', t]), ...PRAISE.map((t): Say => ['en', t])]); }, [age]);
+  useEffect(() => { if (older) return; void preload([...Object.values(VI).map((t): Say => ['vi', t]), ...PRAISE.map((t): Say => ['en', t])]); }, [age, older]);
 
   const hooks = (id: string, on: 'en' | 'math' = 'en') => ({
     onExit: () => setView({ k: 'map', kid: id, on, from: 'id' in view ? view.id : undefined }),
@@ -58,13 +72,14 @@ function App() {
   });
 
   const screen = () => {
+    if (kid && view.k === 'thcs') return <Retry><Suspense fallback={<main className="screen newkid"><p className="tag">Đang mở…</p></main>}><ThcsApp profile={{ ...kid, thcs: kid.thcs ?? newThcs() }} onChange={changeThcs} onHome={() => setView({ k: 'home' })} onDown={() => setView({ k: 'subjects', kid: kid.id })} /></Suspense></Retry>;
     if (view.k === 'new') return <NewKid onBack={() => setView({ k: 'home' })} onCreate={(p) => {
       const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       setData((d) => store.addProfile(d, p, id));
-      setView({ k: 'subjects', kid: id });
+      setView({ k: p.thcs ? 'thcs' : 'subjects', kid: id });
     }} />;
     if (view.k === 'parents') return <Parents data={data} onBack={() => setView({ k: 'home' })} onRemove={(id) => setData((d) => store.removeProfile(d, id))} onCourse={(id, c) => setData((d) => store.setCourse(d, id, c))} onMaths={(id, c) => setData((d) => store.setMaths(d, id, c))} onImport={(d) => setData(upgrade(d))} />;
-    if (kid && view.k === 'subjects') return <Subjects profile={kid} onBack={() => setView({ k: 'home' })} onPick={(on) => setView({ k: 'map', kid: kid.id, on })} onBase={() => setView({ k: 'base', kid: kid.id })} />;
+    if (kid && view.k === 'subjects') return <Subjects profile={kid} onBack={() => setView({ k: 'home' })} onPick={(on) => setView({ k: 'map', kid: kid.id, on })} onBase={() => setView({ k: 'base', kid: kid.id })} onOlder={kid.course >= 5 || kid.maths >= 5 || kid.thcs ? () => setView({ k: 'thcs', kid: kid.id }) : undefined} />;
     if (kid && view.k === 'base') return <Base profile={kid} onBack={() => setView({ k: 'subjects', kid: kid.id })} onBuy={(id, price) => setData((d) => store.buy(d, kid.id, id, price))}
       onPlace={(id, at) => setData((d) => store.place(d, kid.id, id, at))} onScene={(s) => setData((d) => store.setScene(d, kid.id, s))} />;
     if (kid && view.k === 'map') {
@@ -97,9 +112,10 @@ function App() {
       return <Test key={view.id} profile={kid} {...hooks(kid.id)} course={course} chapter={course.chapters[chapter]} draw={() => (chapter < 0 ? finalFor(course) : challengeFor(course, chapter))}
         onFinish={(percent) => setData((d) => { const next = store.markCheck(d, kid.id, view.id, percent); return chapter < 0 ? next : store.openGift(next, kid.id, view.id); })} />;
     }
-    return <Home data={data} onMusic={toggleMusic} onNew={() => setView({ k: 'new' })} onParents={() => setView({ k: 'parents' })} onPlay={(id) => setView({ k: 'subjects', kid: id })} />;
+    return <Home data={data} onMusic={toggleMusic} onNew={() => setView({ k: 'new' })} onParents={() => setView({ k: 'parents' })} onPlay={(id) => setView({ k: data.profiles.find((p) => p.id === id)?.thcs ? 'thcs' : 'subjects', kid: id })} />;
   };
   return <>{screen()}{!saved && <p className="nosave" role="status">Trình duyệt đang chặn lưu, tắt đi sẽ mất tiến độ.</p>}</>;
 }
 
+fitPhone();
 createRoot(document.getElementById('root')!).render(window.location.pathname === '/review' ? <Review /> : window.location.pathname === '/review-math' ? <MathReview /> : <App />);

@@ -49,9 +49,10 @@ it('fills every game, quiz and test it offers', () => {
 }, 60_000);
 
 it('reads numbers the Vietnamese way', () => {
-  expect(clips('21 + 15 = ?')).toEqual(['hai mươi mốt', 'cộng', 'mười lăm', 'bằng bao nhiêu?']);
-  expect(clips('3,05 m')).toEqual(['ba', 'phẩy', 'không', 'năm', 'mét']);
-  expect(clips('3/4 của 12\u00a0000')).toEqual(['ba', 'phần tư', 'của', 'mười hai', 'nghìn']);
+  expect(clips('21 + 15 = ?')).toEqual(['hai mươi mốt', 'cộng mười lăm', 'bằng bao nhiêu?']);
+  expect(clips('Có 1 + 5 = 6 phần.')).toEqual(['Có', 'một cộng năm', 'bằng sáu', 'phần.']);
+  expect(clips('3,05 m')).toEqual(['ba phẩy không năm', 'mét']);
+  expect(clips('3/4 của 12\u00a0000')).toEqual(['ba', 'phần tư', 'của', 'mười hai nghìn']);
 });
 
 it('has every picture and every recording, also for problems never sampled before', () => {
